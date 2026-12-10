@@ -13,6 +13,7 @@ import { AppDictionary, AppLanguage, pickText } from '@/config/dictionary.config
 import { useSubTabMotion } from '@/hooks/subtab-motion.hook'
 import { UiScreen } from '@/components/ui/ui-screen'
 import { UiSegmentedControl } from '@/components/ui/ui-controls'
+import { useSubtabTransition } from '@/hooks/subtab-transition.hook'
 import { UiEmptyState } from '@/components/ui/ui-empty-state'
 import { UiSpinner } from '@/components/ui/ui-spinner'
 import { ScheduleView } from './schedule-view'
@@ -186,25 +187,26 @@ export function ScheduleFeature({
       </div>
     )
 
+  const { displayed: displayedScheduleSubTab, transitionClass: scheduleSubTabTransition } =
+    useSubtabTransition(controller.scheduleSubTab)
+
   const renderSegmentedBody = (includeEventsTab: boolean) => (
     <div className="flex flex-col gap-3.5">
       {includeEventsTab && (
         <UiSegmentedControl<ScheduleSubTab>
-          value={controller.scheduleSubTab}
+          value={controller.scheduleSubTab === 'calendar' ? 'events' : controller.scheduleSubTab}
           onChange={controller.changeSubTab}
           options={[
             { id: 'timetable', label: pickText(lang, { pl: 'Lekcje', en: 'Lessons' }) },
-            { id: 'events', label: pickText(lang, { pl: 'Terminy', en: 'Deadlines' }) },
-            { id: 'calendar', label: pickText(lang, { pl: 'Kalendarz', en: 'Calendar' }) }
+            { id: 'events', label: pickText(lang, { pl: 'Terminy', en: 'Deadlines' }) }
           ]}
           className="w-full"
         />
       )}
       <div
-        key={includeEventsTab ? controller.scheduleSubTab : 'subview-timetable'}
-        className={includeEventsTab ? controller.subTabAnimClass : undefined}
+        className={includeEventsTab ? scheduleSubTabTransition : undefined}
       >
-        {!includeEventsTab || controller.scheduleSubTab === 'timetable' ? (
+        {!includeEventsTab || displayedScheduleSubTab === 'timetable' ? (
           timetableData ? (
             <ScheduleView
               timetableData={timetableData}
@@ -231,7 +233,7 @@ export function ScheduleFeature({
             showHomeworks={showHomeworks}
             showFullSubjectNames={showFullSubjectNames}
             lang={lang}
-            viewMode={controller.scheduleSubTab === 'calendar' ? 'calendar' : 'list'}
+            viewMode={displayedScheduleSubTab === 'calendar' ? 'calendar' : 'list'}
             hideViewSwitcher
             onSelectEvent={controller.openEvent}
           />

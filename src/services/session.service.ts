@@ -5,6 +5,13 @@
  */
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+const FETCH_TIMEOUT_MS = 9000
+
+function createTimeoutSignal(existing?: AbortSignal | null): AbortSignal {
+  const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
+  if (!existing) return timeout
+  return typeof AbortSignal.any === 'function' ? AbortSignal.any([existing, timeout]) : timeout
+}
 
 function makeBannerHeader(): string {
   const shiftCharacters = (value: string | number) =>
@@ -87,7 +94,8 @@ export class NativeLibrusSession {
     const v = Math.floor(Date.now() / 1000)
     let res = await fetch(`https://synergia.librus.pl/loguj/portalRodzina?v=${v}`, {
       headers: { 'User-Agent': UA },
-      redirect: 'manual'
+      redirect: 'manual',
+      signal: createTimeoutSignal()
     })
     this.jar.saveFromHeaders('synergia.librus.pl', res.headers)
     const loc = res.headers.get('location')
@@ -101,7 +109,8 @@ export class NativeLibrusSession {
         'User-Agent': UA,
         'Cookie': this.jar.getCookieHeader('api.librus.pl')
       },
-      redirect: 'manual'
+      redirect: 'manual',
+      signal: createTimeoutSignal()
     })
     this.jar.saveFromHeaders('api.librus.pl', res.headers)
 
@@ -113,7 +122,8 @@ export class NativeLibrusSession {
           'User-Agent': UA,
           'Cookie': this.jar.getCookieHeader('api.librus.pl')
         },
-        redirect: 'manual'
+        redirect: 'manual',
+        signal: createTimeoutSignal()
       })
       this.jar.saveFromHeaders('api.librus.pl', res.headers)
     }
@@ -137,7 +147,8 @@ export class NativeLibrusSession {
         'Cookie': this.jar.getCookieHeader('api.librus.pl')
       },
       body: loginParams.toString(),
-      redirect: 'manual'
+      redirect: 'manual',
+      signal: createTimeoutSignal()
     })
     this.jar.saveFromHeaders('api.librus.pl', res.headers)
 
@@ -158,7 +169,8 @@ export class NativeLibrusSession {
           'Referer': 'https://api.librus.pl/',
           'Cookie': this.jar.getCookieHeader(domain)
         },
-        redirect: 'manual'
+        redirect: 'manual',
+        signal: createTimeoutSignal()
       })
       this.jar.saveFromHeaders(domain, res.headers)
 
@@ -185,7 +197,8 @@ export class NativeLibrusSession {
           'X-Requested-With': 'XMLHttpRequest',
           'Cookie': this.jar.getCookieHeader('api.librus.pl')
         },
-        body: new URLSearchParams({ username: this.username, is_needed: '1' }).toString()
+        body: new URLSearchParams({ username: this.username, is_needed: '1' }).toString(),
+        signal: createTimeoutSignal()
       })
       const json: any = await res.json().catch(() => null)
       return Boolean(json?.is_needed)
@@ -254,7 +267,8 @@ export class NativeLibrusSession {
       const res = await fetch(currentUrl, {
         ...currentOptions,
         headers,
-        redirect: 'manual'
+        redirect: 'manual',
+        signal: createTimeoutSignal(currentOptions.signal)
       })
 
       this.jar.saveFromHeaders(targetDomain, res.headers)
@@ -285,7 +299,8 @@ export class NativeLibrusSession {
         'User-Agent': UA,
         ...(finalCookie ? { 'Cookie': finalCookie } : {}),
         ...((currentOptions.headers as Record<string, string>) || {})
-      }
+      },
+      signal: createTimeoutSignal(currentOptions.signal)
     })
   }
 }

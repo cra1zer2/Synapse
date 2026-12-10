@@ -1,4 +1,4 @@
-# Synapse — "E-Dziennik" `v0.4`
+# Synapse — "E-Dziennik" `v0.5`
 
 **[🇬🇧 English](README.md)** · **[🇵🇱 Polski](README.pl.md)**
 
@@ -8,7 +8,7 @@
 
 > **🚀 Live Preview & Instant Demo:** Open **[synapse-ten-smoky.vercel.app](https://synapse-ten-smoky.vercel.app)** and sign in with **`demo` / `demo`** (student) or **`demor` / `demo`** (parent) to explore the full app right away — no Librus account needed.
 >
-> **🧪 Active Early Development (`v0.4.0`):** Synapse is actively evolving toward `v1.0.0`. It already unifies the **Desktop PC Workspace** (Overview, Weekly 0–9 Timetable, Grades & What-If Simulator, Attendance & e-Excuses, Messages & Notices) with the **Mobile experience** (Widgets Dashboard & Bottom Navigation Bar), while UI polish and new features continue to land in regular `0.x` releases.
+> **🧪 Active Early Development (`v0.5.0`):** Synapse is actively evolving toward `v1.0.0`. It already unifies the **Desktop PC Workspace** (Overview, Weekly 0–9 Timetable, Grades & What-If Simulator, Attendance & e-Excuses, Messages & Notices) with the **Mobile experience** (default Bottom Navigation Bar & optional Widgets Dashboard), while UI polish and new features continue to land in regular `0.x` releases.
 
 > Designed as an adaptive web and PWA hybrid, Synapse delivers fluid touch cards and spring transitions on smartphones alongside a multi-column macOS-inspired workspace on desktop monitors — with zero ads, zero tracking, and no central servers.
 
@@ -64,19 +64,19 @@ After the shutdown of popular open-source Android gradebook clients, thousands o
 ## Key Capabilities
 
 - **Adaptive Mobile & Desktop Workspace**:
-  - **Mobile (`< 1024px`)**: Choose between a customizable **Widgets Dashboard** (drag-reorder cards and toggle visibility) or a native **Bottom Navigation Bar** (`Schedule`, `Grades`, `Attendance`, `Messages`) with synchronized edge swipe-back gestures and unified spring transitions.
-  - **Desktop PC (`≥ 1024px`)**: Collapsible sidebar with live unread/alert badges, 4-column **Overview** KPIs alongside a 0–9 period schedule, **Weekly 0–9 Timetable** matrix with an interactive calendar popover and live lesson focus, **Grades** with pencil-mode What-If simulation, **Attendance** (Summary KPIs, Deviation Journal, and parent e-Justifications), split-pane **Messages & Notices**, and a dedicated **Settings** dialog.
-- **Timetable, Exams & Calendar Export**: Automatic merging of double periods, highlighted substitutions/cancellations, upcoming exams/homework timeline, and one-tap `.ics` export to external calendars.
+  - **Mobile (`< 1024px`)**: Defaults to a native **Bottom Navigation Bar** (`Schedule`, `Grades`, `Attendance`, `Messages`) with synchronized edge swipe-back gestures and smooth spring transitions, or switch to a customizable **Widgets Dashboard** (drag-reorder cards and toggle visibility) in Settings.
+  - **Desktop PC (`≥ 1024px`)**: Collapsible sidebar with live unread/alert badges, 4-column **Overview** KPIs alongside a 0–9 period schedule, **Weekly 0–9 Timetable** matrix with an interactive calendar popover and live lesson focus, **Grades** with pencil-mode What-If simulation, **Attendance** (Summary KPIs, Deviation Journal, Vocational 75% priority group, and parent e-Justifications), split-pane **Messages & Notices**, and a dedicated **Settings** dialog.
+- **Timetable, Exams & Calendar Export**: Automatic merging of double periods, highlighted substitutions (with original subject/teacher/room) and cancellations, upcoming exams/homework timeline, and one-tap `.ics` export to external calendars.
 - **Weighted Grades & Interactive What-If Simulator**: Instant semester and full-year GPA calculation (`+0.5 / -0.25`), restrained typography that flags only alert marks (`nb`, `0`, `1`) in red, and a `+` / pencil simulation mode for testing hypothetical grades and weights across both mobile and desktop.
-- **Attendance & Parent e-Excuses**: Daily presence indicators separated from the deviation journal (`nb`, `usp`, `sp`, `sL`, `zw`), threshold alerts (`50%` / `75%`), and direct e-excuse submissions with live approval tracking.
-- **Messages & School Notices**: Distraction-free inbox, sent folder, staff directory lookup, attachment downloads, and announcements.
+- **Attendance & Parent e-Excuses**: Daily presence indicators separated from the deviation journal (`nb`, `usp`, `sp`, `sL`, `zw`), threshold alerts (`50%` / `75%` for vocational subjects), and direct e-excuse submissions with live approval tracking.
+- **Messages & School Notices**: Distraction-free inbox, sent folder (with Librus recipient read status), two-way message deletion with confirmation, collapsible reply threads, staff directory lookup, attachment downloads, and announcements.
 - **Extensible Localization & Live Translation**: Seamless interface switching via `LANGUAGE_REGISTRY` (`PL / EN` ready for additional languages) paired with automatic real-time Google Translate rendering of dynamic Librus content (subjects, lesson topics, exam & homework details, grade categories/comments, absence types, messages, and announcements) while keeping names, classrooms, dates, and attachments untouched.
 
 ### Customization & Controls
 
 Tailor themes, layout, and grading behavior directly from **Settings** (on both mobile and desktop):
-- **Themes & Display**: Switch between Light, Dark, or System themes; toggle full unabbreviated subject names, today's attendance dots strip on phones, homework visibility, the lucky number banner, and the **What-If Grade Simulator**.
-- **Mobile Navigation & Home Screen Layout**: Switch between the customizable **Widgets Dashboard** (drag-reorder and toggle **Grades**, **Lesson Plan**, **Tests & Deadlines**, **Messages**, **Attendance**) or the **Bottom Navigation Bar**.
+- **Themes & Display**: Switch between Light, Dark, or System themes; toggle full unabbreviated subject names, today's attendance dots strip on phones, homework visibility, teacher absences (Beta), the lucky number banner, vocational 75% subjects, and the **What-If Grade Simulator**.
+- **Mobile Navigation & Home Screen Layout**: Switch between the default **Bottom Navigation Bar** or the customizable **Widgets Dashboard** (drag-reorder and toggle **Grades**, **Lesson Plan**, **Tests & Deadlines**, **Messages**, **Attendance**).
 - **Multi-Account & Diagnostics**: Add and switch between multiple Student and Parent profiles, optionally allow absence excuses from student accounts, and inspect live per-endpoint **Request Timings**.
 
 ---

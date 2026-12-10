@@ -86,18 +86,9 @@ function parseRawDayLessons(
 
             let finalTeacherName = newTeacher
             let teacherAbsenceReason: string | undefined = undefined
-
-            if (isSubstitution) {
-                const orgTeacherId = slot.OrgTeacher?.Id ? Number(slot.OrgTeacher.Id) : undefined
-                const orgTeacherName = orgTeacherId && userNames.has(orgTeacherId) ? userNames.get(orgTeacherId) : undefined
-
-                finalTeacherName = newTeacher || orgTeacherName || ''
-                if (orgTeacherName && newTeacher && newTeacher !== orgTeacherName) {
-                    teacherAbsenceReason = 'Zastępstwo za: ' + orgTeacherName
-                } else {
-                    teacherAbsenceReason = 'Zastępstwo'
-                }
-            }
+            let originalSubject: string | undefined = undefined
+            let originalTeacher: string | undefined = undefined
+            let originalRoom: string | undefined = undefined
 
             const hourFrom = String(slot.HourFrom || '').trim()
             const hourTo = String(slot.HourTo || '').trim()
@@ -108,6 +99,38 @@ function parseRawDayLessons(
 
             const classroomId = slot.Classroom ? Number(slot.Classroom.Id) : undefined
             const resolvedRoom = (classroomId && classroomMap.get(classroomId)) || slot.Classroom?.Symbol || ''
+
+            if (isSubstitution) {
+                const orgSubjectRaw = String(slot.OrgSubject?.Name || slot.OrgSubject?.Short || '').trim()
+                if (orgSubjectRaw && orgSubjectRaw !== subjectName) {
+                    originalSubject = orgSubjectRaw
+                }
+                const orgTeacherId = slot.OrgTeacher?.Id ? Number(slot.OrgTeacher.Id) : undefined
+                const orgTeacherJoined = [slot.OrgTeacher?.FirstName, slot.OrgTeacher?.LastName]
+                    .filter(Boolean)
+                    .join(' ')
+                    .trim()
+                const orgTeacherName =
+                    (orgTeacherId && userNames.has(orgTeacherId) ? userNames.get(orgTeacherId) : undefined) ||
+                    orgTeacherJoined ||
+                    undefined
+
+                finalTeacherName = newTeacher || orgTeacherName || ''
+                if (orgTeacherName && newTeacher && newTeacher !== orgTeacherName) {
+                    originalTeacher = orgTeacherName
+                    teacherAbsenceReason = 'Zastępstwo za: ' + orgTeacherName
+                } else {
+                    teacherAbsenceReason = 'Zastępstwo'
+                }
+
+                const orgClassroomId = slot.OrgClassroom ? Number(slot.OrgClassroom.Id) : undefined
+                const orgRoomRaw =
+                    (orgClassroomId && classroomMap.get(orgClassroomId)) ||
+                    String(slot.OrgClassroom?.Symbol || '').trim()
+                if (orgRoomRaw && orgRoomRaw !== resolvedRoom) {
+                    originalRoom = orgRoomRaw
+                }
+            }
 
             const realizedTopic = dayRealized[lessonNum] || ''
 
@@ -139,6 +162,9 @@ function parseRawDayLessons(
                 isShortened,
                 isCancelled,
                 isSubstitution,
+                originalSubject,
+                originalTeacher,
+                originalRoom,
                 flag: isCancelled ? 'Odwołane' : isSubstitution ? 'Zastępstwo' : null,
                 teacherAbsent,
                 teacherAbsenceReason,

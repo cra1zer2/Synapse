@@ -56,6 +56,9 @@ interface SettingsSheetProps {
   onToggleShowHomeworks?: (val: boolean) => void
   showTeacherAbsences?: boolean
   onToggleShowTeacherAbsences?: (val: boolean) => void
+  vocationalSubjects?: string[]
+  availableSubjects?: string[]
+  onToggleVocationalSubject?: (subject: string) => void
   dashboardOrder?: DashboardWidgetId[]
   onChangeDashboardOrder?: (newOrder: DashboardWidgetId[]) => void
   dashboardVisible?: Record<DashboardWidgetId, boolean>
@@ -98,7 +101,7 @@ export function SettingsSheet({
   onSelectLang,
   currentTheme,
   onSelectTheme,
-  navMode = 'widgets',
+  navMode = 'tabs',
   onSelectNavMode,
   showFullSubjectNames,
   onToggleShowFullSubjectNames,
@@ -110,6 +113,9 @@ export function SettingsSheet({
   onToggleShowHomeworks,
   showTeacherAbsences = false,
   onToggleShowTeacherAbsences,
+  vocationalSubjects = [],
+  availableSubjects = [],
+  onToggleVocationalSubject,
   dashboardOrder = DEFAULT_DASHBOARD_ORDER,
   onChangeDashboardOrder,
   dashboardVisible = DEFAULT_DASHBOARD_VISIBLE,
@@ -277,17 +283,9 @@ export function SettingsSheet({
             />
             <UiCell
               title={pickText(currentLang, { pl: 'Ekran główny', en: 'Home Screen' })}
-              subtitle={
-                navMode === 'tabs'
-                  ? t.navModeDesc
-                  : pickText(currentLang, {
-                      pl: 'Wybierz widoczne karty i ich kolejność',
-                      en: 'Customize visible widgets and their order',
-                    })
-              }
               detail={navMode === 'tabs' ? t.navModeTabs : undefined}
               chevron={true}
-              size="tall"
+              size="standard"
               onClick={() => setShowHomeCustomizer(true)}
             />
           </UiListSection>
@@ -432,6 +430,9 @@ export function SettingsSheet({
         onToggleShowHomeworks={onToggleShowHomeworks}
         showTeacherAbsences={showTeacherAbsences}
         onToggleShowTeacherAbsences={onToggleShowTeacherAbsences}
+        vocationalSubjects={vocationalSubjects}
+        availableSubjects={availableSubjects}
+        onToggleVocationalSubject={onToggleVocationalSubject}
         showLuckyNumberBanner={showLuckyNumberBanner}
         onToggleShowLuckyNumberBanner={onToggleShowLuckyNumberBanner}
         isStudentUser={isStudentUser}

@@ -174,6 +174,8 @@ export function DesktopGradesView({
     if (!isEditMode) {
       setSimSubject(null)
       setEditTarget(null)
+      setSimulatedBySubject({})
+      setRealOverridesBySubject({})
     }
   }, [isEditMode])
 
@@ -413,6 +415,46 @@ export function DesktopGradesView({
     )
   }
 
+  const removeSimulatedGrade = (subjectName: string, simId: string) => {
+    setSimulatedBySubject((prev) => ({
+      ...prev,
+      [subjectName]: (prev[subjectName] || []).filter((x) => x.id !== simId)
+    }))
+    if (editTarget?.kind === 'sim' && editTarget.id === simId) {
+      setEditTarget(null)
+    }
+  }
+
+  const renderSimulatedGradeChip = (sg: SimulatedGradeItem, subjectName: string) => {
+    return (
+      <button
+        key={sg.id}
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          removeSimulatedGrade(subjectName, sg.id)
+        }}
+        title={pickText(lang, {
+          pl: `Usuń symulowaną ocenę (${sg.grade}, waga ${sg.weight})`,
+          en: `Remove simulated grade (${sg.grade}, weight ${sg.weight})`
+        })}
+        aria-label={pickText(lang, {
+          pl: `Usuń symulowaną ocenę ${sg.grade}`,
+          en: `Remove simulated grade ${sg.grade}`
+        })}
+        className="group relative min-w-[26px] h-[26px] px-1.5 rounded-[7px] border border-dashed border-[var(--mac-blue)] bg-[var(--ios-blue-subtle)] text-[var(--mac-blue)] hover:border-[var(--mac-red)] hover:bg-[var(--ios-red-subtle)] hover:text-[var(--mac-red)] text-[12px] font-semibold inline-flex items-center justify-center cursor-pointer tabular-nums transition-colors"
+      >
+        <span className="transition-opacity duration-100 group-hover:opacity-0">{sg.grade}</span>
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-100 group-hover:opacity-100"
+        >
+          <X className="w-3.5 h-3.5" strokeWidth={2.5} />
+        </span>
+      </button>
+    )
+  }
+
   const activeSimMetrics = simSubject ? metrics.bySubject.get(simSubject) : undefined
   const activeSimList = simSubject ? simulatedBySubject[simSubject] || [] : []
   const activeOverridesMap = simSubject ? realOverridesBySubject[simSubject] || {} : {}
@@ -460,19 +502,6 @@ export function DesktopGradesView({
               <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--mac-label-2)]">
                 {pickText(lang, { pl: 'Średnia roczna', en: 'Full Year GPA' })}
               </span>
-              {enableGradeSimulator && totalSimCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSimulatedBySubject({})
-                    setRealOverridesBySubject({})
-                    setEditTarget(null)
-                  }}
-                  className="text-[11px] font-semibold text-[var(--mac-blue)] hover:underline cursor-pointer"
-                >
-                  {pickText(lang, { pl: `Reset (${totalSimCount})`, en: `Reset (${totalSimCount})` })}
-                </button>
-              )}
             </div>
             <div className="flex items-baseline gap-2 mt-1">
               <span
@@ -581,23 +610,7 @@ export function DesktopGradesView({
                             <div className="flex flex-wrap items-center gap-1">
                               {s1Items.map(({ g, key }) => renderGradeChip(g, sub.subject, key))}
                               {termFilter === 's1' &&
-                                simList.map((sg) => (
-                                  <button
-                                    key={sg.id}
-                                    type="button"
-                                    onClick={() =>
-                                      openSimForSubject(
-                                        sub.subject,
-                                        { kind: 'sim', id: sg.id },
-                                        normalizeInitialGrade(sg.grade),
-                                        normalizeInitialWeight(sg.weight)
-                                      )
-                                    }
-                                    className="min-w-[26px] h-[26px] px-1.5 rounded-[7px] border border-dashed border-[var(--mac-blue)] bg-[var(--ios-blue-subtle)] text-[var(--mac-blue)] text-[12px] font-semibold flex items-center justify-center cursor-pointer tabular-nums"
-                                  >
-                                    {sg.grade}
-                                  </button>
-                                ))}
+                                simList.map((sg) => renderSimulatedGradeChip(sg, sub.subject))}
                               {s1Items.length === 0 && (termFilter !== 's1' || simList.length === 0) && (
                                 <span className="text-[11px] text-[var(--mac-label-3)]">—</span>
                               )}
@@ -609,23 +622,7 @@ export function DesktopGradesView({
                           <td className="py-2.5 px-3 align-middle">
                             <div className="flex flex-wrap items-center gap-1">
                               {s2Items.map(({ g, key }) => renderGradeChip(g, sub.subject, key))}
-                              {simList.map((sg) => (
-                                <button
-                                  key={sg.id}
-                                  type="button"
-                                  onClick={() =>
-                                    openSimForSubject(
-                                      sub.subject,
-                                      { kind: 'sim', id: sg.id },
-                                      normalizeInitialGrade(sg.grade),
-                                      normalizeInitialWeight(sg.weight)
-                                    )
-                                  }
-                                  className="min-w-[26px] h-[26px] px-1.5 rounded-[7px] border border-dashed border-[var(--mac-blue)] bg-[var(--ios-blue-subtle)] text-[var(--mac-blue)] text-[12px] font-semibold flex items-center justify-center cursor-pointer tabular-nums"
-                                >
-                                  {sg.grade}
-                                </button>
-                              ))}
+                              {simList.map((sg) => renderSimulatedGradeChip(sg, sub.subject))}
                               {s2Items.length === 0 && simList.length === 0 && (
                                 <span className="text-[11px] text-[var(--mac-label-3)]">—</span>
                               )}

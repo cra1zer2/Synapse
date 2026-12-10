@@ -69,17 +69,10 @@ export function EventDetailModal({
       {activeData && (
         <div className="flex flex-col gap-3.5">
           <div className="px-1 flex flex-col gap-1.5">
-            {categoryStyle && (
-              <div>
-                <span
-                  className={cn(
-                    'inline-flex items-center max-w-full px-2.5 py-0.5 rounded-[10px] ios-tile text-[11px] font-semibold uppercase tracking-wide leading-snug text-left',
-                    categoryStyle.bgClass,
-                    categoryStyle.textClass
-                  )}
-                >
-                  {badgeLabel}
-                </span>
+            {categoryStyle && badgeLabel && (
+              <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--ios-secondary)]">
+                <span className={cn('w-2 h-2 rounded-full shrink-0', categoryStyle.dotClass)} />
+                <span>{badgeLabel}</span>
               </div>
             )}
             <h3 className="text-[20px] font-semibold text-[var(--ios-label)] tracking-[-0.35px] leading-snug">

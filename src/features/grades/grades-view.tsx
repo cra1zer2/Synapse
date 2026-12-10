@@ -305,22 +305,6 @@ export function GradesView({
     return map
   }, [subjects, effectiveInputsBySubject, enableGradeSimulator, simulatedBySubject])
 
-  const overallGpa = useMemo(() => {
-    let sum = 0
-    let count = 0
-
-    for (const sub of subjects) {
-      const avg = subjectAveragesMap.get(sub.subject)
-      if (avg !== null && avg !== undefined) {
-        sum += avg
-        count++
-      }
-    }
-
-    if (count === 0) return '—'
-    return (Math.round((sum / count) * 100) / 100).toFixed(2)
-  }, [subjects, subjectAveragesMap])
-
   const renderGradeButton = (g: GradeItem, subjectName: string, gradeKey: string) => {
     const ov = enableGradeSimulator ? realOverridesBySubject[subjectName]?.[gradeKey] : undefined
     const displayedGrade = ov ? ov.grade : g.grade
@@ -351,8 +335,8 @@ export function GradesView({
             : undefined
         }
         className={cn(
-          'flex items-center justify-center text-[13px] font-medium tabular-nums active:scale-[0.94] active:opacity-70 transition-all duration-150 cursor-pointer',
-          'min-w-[28px] h-[28px] px-1.5 rounded-[8px] ios-tile',
+          'flex items-center justify-center text-[14px] font-medium tabular-nums active:scale-[0.94] active:opacity-70 transition-all duration-150 cursor-pointer',
+          'min-w-[36px] h-[36px] px-2 rounded-[10px] ios-tile',
           ov
             ? ov.removed
               ? 'border border-dashed border-[var(--ios-red)] bg-[var(--ios-red-subtle)] text-[var(--ios-red)] line-through opacity-75'
@@ -383,59 +367,66 @@ export function GradesView({
         >
           <div className="overflow-hidden">
             <div className="flex flex-col gap-3.5 pb-0.5">
-              <UiCard className="p-4 flex flex-col gap-3">
-                <div className="flex flex-wrap items-end justify-between gap-2.5">
-                  <div className="flex flex-col gap-0.5 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[12px] font-normal text-[var(--ios-secondary)] tracking-[-0.1px] leading-tight">
-                        {t.gpaTitle}
-                      </span>
-                      {enableGradeSimulator && totalSimulatedCount > 0 && (
-                        <button
-                          type="button"
-                          onClick={clearAllSimulated}
-                          className="text-[11px] font-semibold text-[var(--ios-blue)] bg-[var(--ios-blue-subtle)] ios-tile px-2 py-0.5 rounded-full cursor-pointer active:opacity-70"
-                        >
-                          {pickText(lang, {
-                            pl: `Resetuj symulację (${totalSimulatedCount})`,
-                            en: `Reset sim (${totalSimulatedCount})`
-                          })}
-                        </button>
-                      )}
-                    </div>
-                    <h2 className="text-[34px] font-semibold tracking-[-0.8px] leading-none text-[var(--ios-label)] mt-0.5 tabular-nums">
-                      {overallGpa}
-                    </h2>
+              {gradesData.recentGrades && gradesData.recentGrades.length > 0 && (
+                <UiCard className="p-3.5 px-4 flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12px] font-medium uppercase tracking-[0.02em] text-[var(--ios-secondary)]">
+                      {pickText(lang, { pl: 'Ostatnie oceny', en: 'Recent grades' })}
+                    </span>
+                    {enableGradeSimulator && totalSimulatedCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={clearAllSimulated}
+                        className="text-[11px] font-semibold text-[var(--ios-blue)] bg-[var(--ios-blue-subtle)] ios-tile px-2 py-0.5 rounded-full cursor-pointer active:opacity-70"
+                      >
+                        {pickText(lang, {
+                          pl: `Resetuj symulację (${totalSimulatedCount})`,
+                          en: `Reset sim (${totalSimulatedCount})`
+                        })}
+                      </button>
+                    )}
                   </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {gradesData.recentGrades.slice(0, 5).map((g, idx) => {
+                      const style = getGradeBadgeStyle(g.grade)
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onSelectGrade(g, g.subject || '')
+                          }}
+                          title={(g.subject || '') + ': ' + g.grade + (g.category ? ' (' + g.category + ')' : '')}
+                          className={cn(
+                            'flex items-center justify-center text-[14px] font-semibold tabular-nums cursor-pointer hover:opacity-80 active:scale-[0.94] transition-all select-none',
+                            'min-w-[36px] h-[36px] px-2 rounded-[10px] ios-tile',
+                            style.bg,
+                            style.text
+                          )}
+                        >
+                          {g.grade}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </UiCard>
+              )}
 
-                  {gradesData.recentGrades && gradesData.recentGrades.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
-                      {gradesData.recentGrades.slice(0, 5).map((g, idx) => {
-                        const style = getGradeBadgeStyle(g.grade)
-                        return (
-                          <button
-                            key={idx}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              onSelectGrade(g, g.subject || '')
-                            }}
-                            title={(g.subject || '') + ': ' + g.grade + (g.category ? ' (' + g.category + ')' : '')}
-                            className={cn(
-                              'flex items-center justify-center text-[13px] font-semibold tabular-nums cursor-pointer hover:opacity-80 active:scale-[0.94] transition-all select-none',
-                              'min-w-[28px] h-[28px] px-1.5 rounded-[8px] ios-tile',
-                              style.bg,
-                              style.text
-                            )}
-                          >
-                            {g.grade}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  )}
+              {(!gradesData.recentGrades || gradesData.recentGrades.length === 0) && enableGradeSimulator && totalSimulatedCount > 0 && (
+                <div className="flex justify-end px-1">
+                  <button
+                    type="button"
+                    onClick={clearAllSimulated}
+                    className="text-[11px] font-semibold text-[var(--ios-blue)] bg-[var(--ios-blue-subtle)] ios-tile px-2.5 py-1 rounded-full cursor-pointer active:opacity-70"
+                  >
+                    {pickText(lang, {
+                      pl: `Resetuj symulację (${totalSimulatedCount})`,
+                      en: `Reset sim (${totalSimulatedCount})`
+                    })}
+                  </button>
                 </div>
-              </UiCard>
+              )}
 
               <UiSegmentedControl<SemesterTab>
                 value={selectedSemester}
@@ -509,7 +500,7 @@ export function GradesView({
                       {displayTitle}
                     </span>
 
-                    <div className="flex flex-wrap items-center gap-1.5 mt-2 min-h-[28px]">
+                    <div className="flex flex-wrap items-center gap-2.5 mt-2.5 min-h-[36px]">
                       {totalRealCount > 0 || simList.length > 0 ? (
                         <>
                           {selectedSemester === 'all' ? (
@@ -545,7 +536,7 @@ export function GradesView({
                                 pl: 'Kliknij, aby edytować lub usunąć ocenę symulowaną',
                                 en: 'Tap to edit or remove simulated grade'
                               })}
-                              className="min-w-[28px] h-[28px] px-1.5 rounded-[8px] border border-dashed border-[var(--ios-blue)] bg-[var(--ios-blue-subtle)] ios-tile text-[var(--ios-blue)] flex items-center justify-center text-[13px] font-semibold tabular-nums active:scale-[0.94] cursor-pointer"
+                              className="min-w-[36px] h-[36px] px-2 rounded-[10px] border border-dashed border-[var(--ios-blue)] bg-[var(--ios-blue-subtle)] ios-tile text-[var(--ios-blue)] flex items-center justify-center text-[14px] font-semibold tabular-nums active:scale-[0.94] cursor-pointer"
                             >
                               <span>{sg.grade}</span>
                             </button>

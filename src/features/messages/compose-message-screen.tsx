@@ -7,8 +7,12 @@
 'use client'
 
 import { useState, useEffect, useRef, FormEvent } from 'react'
-import { Check, X } from 'lucide-react'
+import { ArrowLeftRight, Check, ChevronDown, ChevronUp, ShieldAlert, User, X } from 'lucide-react'
 import { ReceiverItem } from '@/models/message.model'
+import { MessageReplyContext, formatLibrusReplyQuote } from '@/utils/message-thread.util'
+import { SavedAccount } from '@/models/account.model'
+import { isStudentUsername } from '@/utils/account.util'
+import { cn } from '@/utils/cn.util'
 import { AppDictionary, AppLanguage, pickText } from '@/config/dictionary.config'
 import { UiCard } from '@/components/ui/ui-controls'
 import { UiScreen } from '@/components/ui/ui-screen'
@@ -20,9 +24,19 @@ interface ComposeMessageScreenProps {
   receivers: ReceiverItem[]
   initialRecipients?: ReceiverItem[]
   initialTitle?: string
+  replyContext?: MessageReplyContext | null
   onClose: () => void
-  onSend: (receiverIds: number[], title: string, body: string) => Promise<boolean>
+  onSend: (
+    receiverIds: number[],
+    title: string,
+    body: string,
+    replyContext?: { messageId: number | string; folder: 'inbox' | 'sent'; quotedText?: string }
+  ) => Promise<boolean>
   onLoadReceivers?: () => void
+  activeUsername?: string
+  activeProfileName?: string
+  savedAccounts?: SavedAccount[]
+  onSwitchAccount?: (account: SavedAccount) => void
   lang?: AppLanguage
   t: AppDictionary
 }
@@ -32,9 +46,14 @@ export function ComposeMessageScreen({
   receivers,
   initialRecipients = [],
   initialTitle = '',
+  replyContext = null,
   onClose,
   onSend,
   onLoadReceivers,
+  activeUsername = '',
+  activeProfileName,
+  savedAccounts = [],
+  onSwitchAccount,
   lang = 'pl',
   t
 }: ComposeMessageScreenProps) {
@@ -44,12 +63,30 @@ export function ComposeMessageScreen({
   const [isSending, setIsSending] = useState(false)
   const [isSent, setIsSent] = useState(false)
   const [showPicker, setShowPicker] = useState(false)
+  const [showQuotedHistory, setShowQuotedHistory] = useState(false)
   const sentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const activeAccount =
+    savedAccounts.find((a) => a.username.trim().toLowerCase() === activeUsername.trim().toLowerCase()) ||
+    savedAccounts.find((a) => a.isActive) ||
+    savedAccounts[0]
+  const senderUsername = activeUsername || activeAccount?.username || ''
+  const senderIsStudent = isStudentUsername(senderUsername)
+  const senderDisplayName =
+    (activeProfileName && activeProfileName !== 'Konto Librus' ? activeProfileName : '') ||
+    (activeAccount?.profile?.fullName && activeAccount.profile.fullName !== 'Konto Librus'
+      ? activeAccount.profile.fullName
+      : '') ||
+    senderUsername
+  const otherAccounts = savedAccounts.filter(
+    (a) => a.username.trim().toLowerCase() !== senderUsername.trim().toLowerCase()
+  )
 
   useEffect(() => {
     if (isOpen) {
       setRecipients(initialRecipients)
       setTitle(initialTitle)
+      setShowQuotedHistory(false)
     }
   }, [isOpen, initialRecipients, initialTitle])
 
@@ -82,7 +119,18 @@ export function ComposeMessageScreen({
 
     setIsSending(true)
     const ids = recipients.map((r) => r.id)
-    const success = await onSend(ids, title, body)
+    const success = await onSend(
+      ids,
+      title,
+      body,
+      replyContext
+        ? {
+            messageId: replyContext.messageId,
+            folder: replyContext.folder,
+            quotedText: formatLibrusReplyQuote(replyContext.sender, replyContext.date, replyContext.quotedBody)
+          }
+        : undefined
+    )
     setIsSending(false)
 
     if (success) {
@@ -128,6 +176,78 @@ export function ComposeMessageScreen({
             </UiCard>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+              {senderUsername && (
+                <div
+                  className={cn(
+                    'rounded-[18px] px-3.5 py-2.5 flex items-center justify-between gap-2.5',
+                    senderIsStudent
+                      ? 'ios-well'
+                      : 'bg-[var(--ios-orange-subtle)] ring-1 ring-[var(--ios-orange)]/35 ios-tile'
+                  )}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={cn(
+                        'w-8 h-8 rounded-full flex items-center justify-center shrink-0',
+                        senderIsStudent
+                          ? 'bg-[var(--ios-element)] text-[var(--ios-secondary)]'
+                          : 'bg-[var(--ios-orange)] text-white'
+                      )}
+                    >
+                      {senderIsStudent ? <User className="w-4 h-4" /> : <ShieldAlert className="w-4 h-4" />}
+                    </span>
+                    <div className="min-w-0 flex flex-col">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ios-secondary)] shrink-0">
+                          {pickText(lang, { pl: 'Wysyłasz jako:', en: 'Sending as:' })}
+                        </span>
+                        <span
+                          className={cn(
+                            'text-[10.5px] font-bold uppercase tracking-wide px-1.5 py-0.2 rounded-full shrink-0',
+                            senderIsStudent
+                              ? 'bg-[var(--ios-element)] text-[var(--ios-secondary)]'
+                              : 'bg-[var(--ios-orange)]/20 text-[var(--ios-orange)]'
+                          )}
+                        >
+                          {senderIsStudent
+                            ? pickText(lang, { pl: 'Uczeń', en: 'Student' })
+                            : pickText(lang, { pl: 'Rodzic', en: 'Parent' })}
+                        </span>
+                      </div>
+                      <span className="text-[14px] font-semibold text-[var(--ios-label)] truncate">
+                        {senderDisplayName}
+                      </span>
+                    </div>
+                  </div>
+
+                  {onSwitchAccount && otherAccounts.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const curIdx = savedAccounts.findIndex(
+                          (a) => a.username.trim().toLowerCase() === senderUsername.trim().toLowerCase()
+                        )
+                        const nextAcc =
+                          curIdx >= 0
+                            ? savedAccounts[(curIdx + 1) % savedAccounts.length]
+                            : otherAccounts[0]
+                        if (nextAcc) onSwitchAccount(nextAcc)
+                      }}
+                      className="px-3 py-1.5 rounded-full ios-element-pill text-[12px] font-semibold text-[var(--ios-label)] inline-flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform cursor-pointer"
+                    >
+                      <ArrowLeftRight className="w-3.5 h-3.5 text-[var(--ios-blue)]" />
+                      <span>
+                        {otherAccounts.length === 1
+                          ? isStudentUsername(otherAccounts[0].username)
+                            ? pickText(lang, { pl: 'Uczeń', en: 'Student' })
+                            : pickText(lang, { pl: 'Rodzic', en: 'Parent' })
+                          : pickText(lang, { pl: 'Zmień', en: 'Swap' })}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
+
               <UiCard className="overflow-hidden divide-y divide-[var(--ios-separator)]">
                 <div className="p-3 px-4 flex items-center gap-3 min-h-[50px]">
                   <span className="w-14 text-[15px] font-normal text-[var(--ios-secondary)] shrink-0">
@@ -178,14 +298,42 @@ export function ComposeMessageScreen({
                 </div>
               </UiCard>
 
-              <UiCard className="p-4">
+              <UiCard className="p-4 flex flex-col gap-3">
                 <textarea
                   placeholder={t.messagePlaceholder}
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
-                  className="w-full bg-transparent text-[15px] text-[var(--ios-label)] placeholder-[var(--ios-secondary)] font-normal outline-none resize-none min-h-[260px] leading-relaxed"
+                  className={cn(
+                    'w-full bg-transparent text-[15px] text-[var(--ios-label)] placeholder-[var(--ios-secondary)] font-normal outline-none resize-none leading-relaxed',
+                    replyContext ? 'min-h-[190px]' : 'min-h-[260px]'
+                  )}
                   required
                 />
+                {replyContext && replyContext.quotedBody && (
+                  <div className="pt-2 border-t border-[var(--ios-separator)] flex flex-col gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowQuotedHistory((p) => !p)}
+                      className="self-start inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--ios-secondary)] active:opacity-60 cursor-pointer"
+                    >
+                      {showQuotedHistory ? (
+                        <ChevronUp className="w-4 h-4" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4" />
+                      )}
+                      <span>
+                        {showQuotedHistory
+                          ? pickText(lang, { pl: 'Ukryj poprzednie odpowiedzi', en: 'Hide previous replies' })
+                          : pickText(lang, { pl: 'Pokaż poprzednie odpowiedzi', en: 'Show previous replies' })}
+                      </span>
+                    </button>
+                    {showQuotedHistory && (
+                      <div className="max-h-[180px] overflow-y-auto pl-3 border-l-2 border-[var(--ios-separator)] text-[13px] leading-relaxed text-[var(--ios-secondary)] whitespace-pre-wrap">
+                        {replyContext.quotedBody}
+                      </div>
+                    )}
+                  </div>
+                )}
               </UiCard>
             </form>
           )}

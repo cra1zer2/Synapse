@@ -197,30 +197,30 @@ export function AttendanceJournalView({
                   <div
                     key={day.date}
                     onClick={() => handleOpenDay(day)}
-                    className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--ios-row-hover)] active:bg-[var(--ios-row-active)] transition-colors cursor-pointer"
+                    className="px-3 py-2.5 flex items-center justify-between gap-2 hover:bg-[var(--ios-row-hover)] active:bg-[var(--ios-row-active)] transition-colors cursor-pointer"
                   >
-                    <div className="flex flex-col min-w-[60px] shrink-0 whitespace-nowrap">
+                    <div className="flex flex-col min-w-[46px] shrink-0 whitespace-nowrap">
                       <div className="flex items-baseline gap-1 whitespace-nowrap">
-                        <span className="text-[15px] font-semibold text-[var(--ios-label)] leading-none tabular-nums">
+                        <span className="text-[14px] font-semibold text-[var(--ios-label)] leading-none tabular-nums">
                           {dateInfo.dayNum}
                         </span>
                         <span className="text-[11px] font-normal text-[var(--ios-secondary)]">
                           {dateInfo.monthName}
                         </span>
                       </div>
-                      <span className="text-[11px] font-normal text-[var(--ios-tertiary)] mt-0.5 leading-none whitespace-nowrap">
+                      <span className="text-[10.5px] font-normal text-[var(--ios-tertiary)] mt-0.5 leading-none whitespace-nowrap">
                         {dateInfo.weekday}
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap gap-1 flex-1 min-w-0 items-center">
+                    <div className="flex flex-nowrap gap-[3px] flex-1 min-w-0 items-center">
                       {lessonCols.map((col) => {
                         const lesson = day.lessons[col]
                         if (!lesson || lesson.type === 'ob') {
                           return (
                             <div
                               key={col}
-                              className="w-[22px] sm:w-[24px] h-[24px] rounded-[7px] bg-[var(--bg-card-secondary)] ios-tile flex items-center justify-center text-[10px] text-[var(--ios-quaternary)] font-medium tabular-nums shrink-0"
+                              className="flex-1 min-w-[20px] max-w-[24px] h-[22px] rounded-[6px] bg-[var(--bg-card-secondary)] ios-tile flex items-center justify-center text-[9.5px] text-[var(--ios-quaternary)] font-medium tabular-nums"
                             >
                               {col}
                             </div>
@@ -234,7 +234,7 @@ export function AttendanceJournalView({
                           <div
                             key={col}
                             className={cn(
-                              'w-[22px] sm:w-[24px] h-[24px] rounded-[7px] ios-tile flex items-center justify-center text-[10px] leading-none tracking-tight shrink-0',
+                              'flex-1 min-w-[20px] max-w-[24px] h-[22px] rounded-[6px] ios-tile flex items-center justify-center text-[9.5px] leading-none tracking-tight',
                               style.bgClass,
                               style.textClass,
                               isEmphasized ? 'font-semibold' : 'font-medium'
@@ -246,7 +246,7 @@ export function AttendanceJournalView({
                       })}
                     </div>
 
-                    <div className="flex items-center justify-end gap-1.5 min-w-[34px] shrink-0">
+                    <div className="flex items-center justify-end gap-1 min-w-[26px] shrink-0">
                       <span
                         className={cn(
                           'text-[13px] font-semibold tabular-nums',

@@ -15,6 +15,20 @@ import { syncAllUserDataAction } from '@/app/actions'
 import { getTodayIsoString, getTodayDayName, normalizeToMondayIso, getSchoolWeekMondayIso } from '@/utils/date.util'
 import { addRequestLog } from '@/utils/request-logger.util'
 
+export type SyncIssueKind = 'offline' | 'network' | 'librus-down'
+
+export interface SyncIssueState {
+  kind: SyncIssueKind
+  seq: number
+}
+
+const SYNC_SLOW_THRESHOLD_MS = 3500
+const AUTH_ERROR_PATTERN = /nieprawid|hasł|login|regulamin|cloudflare|wyciek|wymaga/i
+
+function isBrowserOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false
+}
+
 function getInitialWeekPivot(): string {
   return getSchoolWeekMondayIso(getTodayIsoString())
 }
@@ -37,6 +51,8 @@ interface UseTimetableSyncOptions {
 export function useTimetableSync({ username, password, lang, isConfigured }: UseTimetableSyncOptions) {
   const [isUpdating, setIsUpdating] = useState(false)
   const [isLoadingWeek, setIsLoadingWeek] = useState(false)
+  const [isSyncSlow, setIsSyncSlow] = useState(false)
+  const [syncIssue, setSyncIssue] = useState<SyncIssueState | null>(null)
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null)
   const [currentWeekPivot, setCurrentWeekPivot] = useState(getInitialWeekPivot)
 
@@ -52,13 +68,43 @@ export function useTimetableSync({ username, password, lang, isConfigured }: Use
 
   const weekCacheRef = useRef<Record<string, SmartTimetableResult>>({})
   const activeRequestCounter = useRef(0)
+  const issueSeqRef = useRef(0)
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null)
   const lastUsernameRef = useRef<string>('')
   const pivotRef = useRef<string>(currentWeekPivot)
 
+  const reportSyncIssue = useCallback((kind: SyncIssueKind) => {
+    issueSeqRef.current += 1
+    setSyncIssue({ kind, seq: issueSeqRef.current })
+  }, [])
+
+  const dismissSyncIssue = useCallback(() => {
+    setSyncIssue(null)
+  }, [])
+
   useEffect(() => {
     pivotRef.current = currentWeekPivot
   }, [currentWeekPivot])
+
+  useEffect(() => {
+    if (!isUpdating) {
+      setIsSyncSlow(false)
+      return
+    }
+    const timer = setTimeout(() => {
+      setIsSyncSlow(true)
+    }, SYNC_SLOW_THRESHOLD_MS)
+    return () => clearTimeout(timer)
+  }, [isUpdating])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const handleOnline = () => {
+      setSyncIssue((prev) => (prev?.kind === 'offline' ? null : prev))
+    }
+    window.addEventListener('online', handleOnline)
+    return () => window.removeEventListener('online', handleOnline)
+  }, [])
 
   const executeSync = useCallback(
     async (u: string, p: string, currentAppLang: AppLanguage, rawPivot: string, silentUpdate: boolean) => {
@@ -67,24 +113,51 @@ export function useTimetableSync({ username, password, lang, isConfigured }: Use
       const isTargetTodayWeek = weekPivot === currentSchoolWeekMonday
       const requestId = ++activeRequestCounter.current
 
+      if (isBrowserOffline()) {
+        const offlineError = pickText(currentAppLang, {
+          pl: 'Brak połączenia z internetem',
+          en: 'No internet connection'
+        })
+        setIsLoadingWeek(false)
+        setIsUpdating(false)
+        setTimetableError(offlineError)
+        setGradesError(offlineError)
+        setAttendanceError(offlineError)
+        reportSyncIssue('offline')
+        return
+      }
+
       if (!silentUpdate) {
         setIsLoadingWeek(true)
       }
       setIsUpdating(true)
+      setSyncIssue(null)
       setTimetableError(null)
       setGradesError(null)
       setAttendanceError(null)
 
       const clientStart = performance.now()
+      const logLabel = pickText(currentAppLang, {
+        pl: 'Główna synchronizacja (Plan, Oceny, Frekwencja)',
+        en: 'Main Sync (Schedule, Grades, Attendance)'
+      })
+
       try {
         const res = await syncAllUserDataAction(u, p, currentAppLang, weekPivot)
         const clientDurationMs = Math.round(performance.now() - clientStart)
 
+        const tRes = res.timetable
+        const gRes = res.grades
+        const aRes = res.attendance
+        const hasAnySuccess = Boolean(
+          (tRes?.success && 'data' in tRes && tRes.data) ||
+          (gRes?.success && 'data' in gRes && gRes.data) ||
+          (aRes?.success && 'data' in aRes && aRes.data)
+        )
+        const firstSubError = tRes?.error || gRes?.error || aRes?.error
+
         addRequestLog({
-          name: pickText(currentAppLang, {
-            pl: 'Główna synchronizacja (Plan, Oceny, Frekwencja)',
-            en: 'Main Sync (Schedule, Grades, Attendance)'
-          }),
+          name: logLabel,
           clientDurationMs,
           serverDurationMs: res.serverTimings?.totalMs,
           breakdown: res.serverTimings
@@ -94,8 +167,8 @@ export function useTimetableSync({ username, password, lang, isConfigured }: Use
                 [pickText(currentAppLang, { pl: 'Frekwencja', en: 'Attendance' })]: res.serverTimings.attendanceMs
               }
             : undefined,
-          status: res.success ? 'ok' : 'error',
-          error: res.error,
+          status: res.success && hasAnySuccess ? 'ok' : 'error',
+          error: res.error || (!hasAnySuccess ? firstSubError : undefined),
           details: `${pickText(currentAppLang, { pl: 'Tydzień', en: 'Week' })}: ${weekPivot}`
         })
 
@@ -107,15 +180,17 @@ export function useTimetableSync({ username, password, lang, isConfigured }: Use
         })
 
         if (!res.success) {
-          setTimetableError(res.error || fallbackConnectionError)
-          setGradesError(res.error || fallbackConnectionError)
-          setAttendanceError(res.error || fallbackConnectionError)
+          const errText = res.error || fallbackConnectionError
+          setTimetableError(errText)
+          setGradesError(errText)
+          setAttendanceError(errText)
+          if (isBrowserOffline()) {
+            reportSyncIssue('offline')
+          } else if (!AUTH_ERROR_PATTERN.test(errText)) {
+            reportSyncIssue('librus-down')
+          }
           return
         }
-
-        const tRes = res.timetable
-        const gRes = res.grades
-        const aRes = res.attendance
 
         if (aRes?.success && 'data' in aRes && aRes.data) {
           setAttendanceData(aRes.data)
@@ -153,6 +228,17 @@ export function useTimetableSync({ username, password, lang, isConfigured }: Use
           )
         }
 
+        if (!hasAnySuccess) {
+          const combinedErr = [tRes?.error, gRes?.error, aRes?.error].filter(Boolean).join(' ')
+          if (isBrowserOffline()) {
+            reportSyncIssue('offline')
+          } else if (!AUTH_ERROR_PATTERN.test(combinedErr)) {
+            reportSyncIssue('librus-down')
+          }
+        } else {
+          setSyncIssue(null)
+        }
+
         if (typeof window !== 'undefined' && isTargetTodayWeek && (tRes?.data || gRes?.data || aRes?.data)) {
           const syncedAt = Date.now()
           setLastSyncedAt(syncedAt)
@@ -167,6 +253,28 @@ export function useTimetableSync({ username, password, lang, isConfigured }: Use
             })
           )
         }
+      } catch (err: unknown) {
+        const clientDurationMs = Math.round(performance.now() - clientStart)
+        const offline = isBrowserOffline()
+        const fallbackErr = offline
+          ? pickText(currentAppLang, { pl: 'Brak połączenia z internetem', en: 'No internet connection' })
+          : pickText(currentAppLang, { pl: 'Błąd połączenia', en: 'Connection error' })
+        const errMessage = err instanceof Error && err.message ? err.message : fallbackErr
+
+        addRequestLog({
+          name: logLabel,
+          clientDurationMs,
+          status: 'error',
+          error: errMessage,
+          details: `${pickText(currentAppLang, { pl: 'Tydzień', en: 'Week' })}: ${weekPivot}`
+        })
+
+        if (requestId !== activeRequestCounter.current) return
+
+        setTimetableError(fallbackErr)
+        setGradesError(fallbackErr)
+        setAttendanceError(fallbackErr)
+        reportSyncIssue(offline ? 'offline' : 'network')
       } finally {
         if (requestId === activeRequestCounter.current) {
           setIsLoadingWeek(false)
@@ -174,7 +282,7 @@ export function useTimetableSync({ username, password, lang, isConfigured }: Use
         }
       }
     },
-    []
+    [reportSyncIssue]
   )
 
   useEffect(() => {
@@ -190,6 +298,8 @@ export function useTimetableSync({ username, password, lang, isConfigured }: Use
       setTimetableError(null)
       setGradesError(null)
       setAttendanceError(null)
+      setSyncIssue(null)
+      setIsSyncSlow(false)
       setLastSyncedAt(null)
       setIsUpdating(false)
       setIsLoadingWeek(false)
@@ -285,6 +395,9 @@ export function useTimetableSync({ username, password, lang, isConfigured }: Use
   return {
     isUpdating,
     isLoadingWeek,
+    isSyncSlow,
+    syncIssue,
+    dismissSyncIssue,
     lastSyncedAt,
     currentWeekPivot,
     timetableData,

@@ -19,7 +19,7 @@ function UiSheetCloseButton({ onClick, ariaLabel = 'Close' }: { onClick: () => v
     <button
       type="button"
       onClick={onClick}
-      className="w-[32px] h-[32px] rounded-full cursor-pointer flex items-center justify-center shrink-0 select-none ios-glass-control text-[var(--ios-secondary)] hover:text-[var(--ios-label)] active:scale-90 transition-all"
+      className="w-[32px] h-[32px] rounded-full cursor-pointer flex items-center justify-center shrink-0 select-none bg-[var(--ios-element)] shadow-[var(--ios-tile-shadow)] text-[var(--ios-secondary)] hover:text-[var(--ios-label)] active:scale-90 transition-all"
       aria-label={ariaLabel}
     >
       <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">

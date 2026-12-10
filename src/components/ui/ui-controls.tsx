@@ -99,7 +99,7 @@ export function UiSearchBar({
   className?: string
 }) {
   return (
-    <div className={cn('w-full h-[42px] bg-[var(--ios-element)] shadow-[var(--ios-well-shadow)] rounded-full px-4 flex items-center gap-2.5 select-none', className)}>
+    <div className={cn('w-full h-[38px] bg-[var(--ios-element)] shadow-[var(--ios-well-shadow)] rounded-full px-3.5 flex items-center gap-2 select-none', className)}>
       <svg
         width="16"
         height="16"

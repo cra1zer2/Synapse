@@ -5,6 +5,7 @@ import {
   Activity,
   AlertCircle,
   Check,
+  ChevronLeft,
   Copy,
   Eye,
   EyeOff,
@@ -139,6 +140,7 @@ export function DesktopSettingsModal({
 }: DesktopSettingsModalProps) {
   const [pane, setPane] = useState<DesktopSettingsPane>(initialPane)
   const [showAddForm, setShowAddForm] = useState(initialShowAddAccount)
+  const [showVocationalList, setShowVocationalList] = useState(false)
   const [showPass, setShowPass] = useState(false)
 
   // Diagnostics state
@@ -150,6 +152,7 @@ export function DesktopSettingsModal({
     if (isOpen) {
       setPane(initialPane)
       setShowAddForm(initialShowAddAccount)
+      setShowVocationalList(false)
       setShowPass(false)
     }
   }, [isOpen, initialPane, initialShowAddAccount])
@@ -263,6 +266,7 @@ export function DesktopSettingsModal({
                 onClick={() => {
                   setPane(item.id)
                   setShowAddForm(false)
+                  setShowVocationalList(false)
                 }}
                 className={cn(
                   'w-full h-[32px] px-2.5 rounded-[8px] flex items-center gap-2.5 text-left text-[13px] cursor-pointer transition-colors',
@@ -665,137 +669,187 @@ export function DesktopSettingsModal({
             </MacGroupBox>
           )}
 
-          {pane === 'features' && (
-            <>
-              <MacGroupBox title={t.displaySectionTitle} noPadding>
-                <MacFormRow
-                  title={pickText(currentLang, { pl: 'Pokazuj pełne nazwy przedmiotów', en: 'Show full subject names' })}
-                  subtitle={pickText(currentLang, {
-                    pl: 'Wyświetlaj nieskrócone nazwy przedmiotów w planie i ocenach',
-                    en: 'Display unabbreviated subject titles across timetable and grades'
-                  })}
-                  trailing={
-                    <MacSwitch
-                      checked={showFullSubjectNames}
-                      onChange={onToggleShowFullSubjectNames}
-                    />
-                  }
-                />
-                <MacFormRow
-                  title={pickText(currentLang, { pl: 'Pokazuj zadania domowe', en: 'Show homework assignments' })}
-                  subtitle={pickText(currentLang, {
-                    pl: 'Uwzględniaj zadania domowe w terminarzu i na pulpicie',
-                    en: 'Include homework tasks in deadlines and overview'
-                  })}
-                  trailing={<MacSwitch checked={showHomeworks} onChange={onToggleShowHomeworks} />}
-                />
-                <MacFormRow
-                  title={pickText(currentLang, { pl: 'Nieobecności nauczycieli (Beta)', en: 'Teacher absences (Beta)' })}
-                  subtitle={pickText(currentLang, {
-                    pl: 'Oznaczaj w planie, na pulpicie i w terminarzu nieobecnych nauczycieli',
-                    en: 'Highlight absent teachers across schedule, overview, and deadlines'
-                  })}
-                  trailing={<MacSwitch checked={showTeacherAbsences} onChange={onToggleShowTeacherAbsences} />}
-                />
-                <MacFormRow
-                  isLast
-                  title={pickText(currentLang, { pl: 'Szczęśliwy numerek', en: 'Lucky number badge' })}
-                  subtitle={pickText(currentLang, {
-                    pl: 'Wyświetlaj dzienny szczęśliwy numerek w pasku bocznym',
-                    en: 'Show daily lucky number indicator in the sidebar'
-                  })}
-                  trailing={
-                    <MacSwitch
-                      checked={showLuckyNumberBanner}
-                      onChange={onToggleShowLuckyNumberBanner}
-                    />
-                  }
-                />
-              </MacGroupBox>
+          {pane === 'features' &&
+            (showVocationalList ? (
+              <div className="mac-dialog-animate-in flex flex-col gap-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <h3 className="text-[17px] font-bold text-[var(--mac-label-1)] leading-snug">
+                      {pickText(currentLang, {
+                        pl: `Przedmioty zawodowe (próg 75%)${vocationalSubjects.length > 0 ? ` · ${vocationalSubjects.length}` : ''}`,
+                        en: `Vocational subjects (75% threshold)${vocationalSubjects.length > 0 ? ` · ${vocationalSubjects.length}` : ''}`
+                      })}
+                    </h3>
+                    <p className="text-[12px] text-[var(--mac-label-2)] mt-0.5 leading-snug">
+                      {pickText(currentLang, {
+                        pl: 'Wybrane przedmioty pojawią się na górze Frekwencji i będą oznaczone na czerwono poniżej 75%',
+                        en: 'Selected subjects are prioritized in Attendance and highlighted red below 75%'
+                      })}
+                    </p>
+                  </div>
+                  <MacPushButton
+                    size="rg"
+                    variant="bordered"
+                    icon={<ChevronLeft className="w-3.5 h-3.5" />}
+                    onClick={() => setShowVocationalList(false)}
+                  >
+                    {pickText(currentLang, { pl: 'Wstecz', en: 'Back' })}
+                  </MacPushButton>
+                </div>
 
-              <MacGroupBox title={t.gradesCalcSectionTitle} noPadding>
-                <MacFormRow
-                  isLast={!isStudentUser}
-                  title={pickText(currentLang, { pl: 'Symulator ocen (What-If)', en: 'What-If grade simulator' })}
-                  subtitle={pickText(currentLang, {
-                    pl: 'Włącz panel kalkulatora ocen po prawej stronie w zakładce Oceny',
-                    en: 'Enable the docked What-If calculator inspector in Grades'
-                  })}
-                  trailing={
-                    <MacSwitch
-                      checked={enableGradeSimulator}
-                      onChange={onToggleEnableGradeSimulator}
-                    />
-                  }
-                />
-                {isStudentUser && (
+                <MacGroupBox noPadding>
+                  {availableSubjects.length > 0 ? (
+                    <div>
+                      {availableSubjects.map((subj) => {
+                        const isChecked = vocationalSubjects.includes(subj)
+                        return (
+                          <button
+                            key={subj}
+                            type="button"
+                            onClick={() => onToggleVocationalSubject(subj)}
+                            className={cn(
+                              'w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer border-b border-[var(--ios-separator)] last:border-b-0',
+                              isChecked
+                                ? 'bg-[var(--ios-blue-subtle)]/30 hover:bg-[var(--ios-blue-subtle)]/45'
+                                : 'hover:bg-[var(--mac-fill-4)]'
+                            )}
+                          >
+                            <span className="text-[12.5px] font-medium text-[var(--mac-label-1)] leading-snug min-w-0 flex-1 break-words">
+                              {subj}
+                            </span>
+                            <span
+                              className={cn(
+                                'w-[18px] h-[18px] rounded-[5px] border flex items-center justify-center shrink-0 transition-colors',
+                                isChecked
+                                  ? 'bg-[var(--mac-blue)] border-[var(--mac-blue)] text-white'
+                                  : 'border-[var(--mac-label-3)] bg-transparent'
+                              )}
+                            >
+                              {isChecked && <Check className="w-3 h-3" strokeWidth={2.8} />}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  ) : (
+                    <div className="px-3.5 py-6 text-[12px] text-[var(--mac-label-2)] text-center">
+                      {pickText(currentLang, {
+                        pl: 'Brak załadowanych przedmiotów. Odśwież dane w zakładce Frekwencja lub Plan.',
+                        en: 'No subjects loaded yet. Refresh Attendance or Schedule first.'
+                      })}
+                    </div>
+                  )}
+                </MacGroupBox>
+              </div>
+            ) : (
+              <>
+                <MacGroupBox title={t.displaySectionTitle} noPadding>
                   <MacFormRow
-                    isLast
-                    title={t.studentJustificationsTitle}
-                    subtitle={t.studentJustificationsDescription}
+                    title={pickText(currentLang, { pl: 'Pokazuj pełne nazwy przedmiotów', en: 'Show full subject names' })}
+                    subtitle={pickText(currentLang, {
+                      pl: 'Wyświetlaj nieskrócone nazwy przedmiotów w planie i ocenach',
+                      en: 'Display unabbreviated subject titles across timetable and grades'
+                    })}
                     trailing={
                       <MacSwitch
-                        checked={allowStudentJustifications}
-                        onChange={onToggleAllowStudentJustifications}
+                        checked={showFullSubjectNames}
+                        onChange={onToggleShowFullSubjectNames}
                       />
                     }
                   />
-                )}
-              </MacGroupBox>
+                  <MacFormRow
+                    title={pickText(currentLang, { pl: 'Pokazuj zadania domowe', en: 'Show homework assignments' })}
+                    subtitle={pickText(currentLang, {
+                      pl: 'Uwzględniaj zadania domowe w terminarzu i na pulpicie',
+                      en: 'Include homework tasks in deadlines and overview'
+                    })}
+                    trailing={<MacSwitch checked={showHomeworks} onChange={onToggleShowHomeworks} />}
+                  />
+                  <MacFormRow
+                    title={pickText(currentLang, { pl: 'Nieobecności nauczycieli (Beta)', en: 'Teacher absences (Beta)' })}
+                    subtitle={pickText(currentLang, {
+                      pl: 'Oznaczaj w planie, na pulpicie i w terminarzu nieobecnych nauczycieli',
+                      en: 'Highlight absent teachers across schedule, overview, and deadlines'
+                    })}
+                    trailing={<MacSwitch checked={showTeacherAbsences} onChange={onToggleShowTeacherAbsences} />}
+                  />
+                  <MacFormRow
+                    isLast
+                    title={pickText(currentLang, { pl: 'Szczęśliwy numerek', en: 'Lucky number badge' })}
+                    subtitle={pickText(currentLang, {
+                      pl: 'Wyświetlaj dzienny szczęśliwy numerek w pasku bocznym',
+                      en: 'Show daily lucky number indicator in the sidebar'
+                    })}
+                    trailing={
+                      <MacSwitch
+                        checked={showLuckyNumberBanner}
+                        onChange={onToggleShowLuckyNumberBanner}
+                      />
+                    }
+                  />
+                </MacGroupBox>
 
-              <MacGroupBox
-                title={pickText(currentLang, {
-                  pl: `Przedmioty zawodowe (próg 75%)${vocationalSubjects.length > 0 ? ` · ${vocationalSubjects.length}` : ''}`,
-                  en: `Vocational subjects (75% threshold)${vocationalSubjects.length > 0 ? ` · ${vocationalSubjects.length}` : ''}`
-                })}
-                subtitle={pickText(currentLang, {
-                  pl: 'Wybrane przedmioty pojawią się na górze Frekwencji i będą oznaczone na czerwono poniżej 75%',
-                  en: 'Selected subjects are prioritized in Attendance and highlighted red below 75%'
-                })}
-                noPadding
-              >
-                {availableSubjects.length > 0 ? (
-                  <div className="max-h-[220px] overflow-y-auto mac-divide-y">
-                    {availableSubjects.map((subj) => {
-                      const isChecked = vocationalSubjects.includes(subj)
-                      return (
-                        <button
-                          key={subj}
-                          type="button"
-                          onClick={() => onToggleVocationalSubject(subj)}
-                          className={cn(
-                            'w-full px-3.5 py-2 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer',
-                            isChecked ? 'bg-[var(--ios-blue-subtle)]/30 hover:bg-[var(--ios-blue-subtle)]/45' : 'hover:bg-[var(--mac-fill-4)]'
-                          )}
-                        >
-                          <span className="text-[12.5px] font-medium text-[var(--mac-label-1)] leading-snug min-w-0 flex-1 break-words">
-                            {subj}
-                          </span>
-                          <span
-                            className={cn(
-                              'w-[18px] h-[18px] rounded-[5px] border flex items-center justify-center shrink-0 transition-colors',
-                              isChecked
-                                ? 'bg-[var(--mac-blue)] border-[var(--mac-blue)] text-white'
-                                : 'border-[var(--mac-label-3)] bg-transparent'
-                            )}
-                          >
-                            {isChecked && <Check className="w-3 h-3" strokeWidth={2.8} />}
-                          </span>
-                        </button>
-                      )
+                <MacGroupBox title={t.gradesCalcSectionTitle} noPadding>
+                  <MacFormRow
+                    isLast={!isStudentUser}
+                    title={pickText(currentLang, { pl: 'Symulator ocen (What-If)', en: 'What-If grade simulator' })}
+                    subtitle={pickText(currentLang, {
+                      pl: 'Włącz panel kalkulatora ocen po prawej stronie w zakładce Oceny',
+                      en: 'Enable the docked What-If calculator inspector in Grades'
                     })}
-                  </div>
-                ) : (
-                  <div className="px-3.5 py-4 text-[12px] text-[var(--mac-label-2)] text-center">
-                    {pickText(currentLang, {
-                      pl: 'Brak załadowanych przedmiotów. Odśwież dane w zakładce Frekwencja lub Plan.',
-                      en: 'No subjects loaded yet. Refresh Attendance or Schedule first.'
-                    })}
-                  </div>
-                )}
-              </MacGroupBox>
-            </>
-          )}
+                    trailing={
+                      <MacSwitch
+                        checked={enableGradeSimulator}
+                        onChange={onToggleEnableGradeSimulator}
+                      />
+                    }
+                  />
+                  {isStudentUser && (
+                    <MacFormRow
+                      isLast
+                      title={t.studentJustificationsTitle}
+                      subtitle={t.studentJustificationsDescription}
+                      trailing={
+                        <MacSwitch
+                          checked={allowStudentJustifications}
+                          onChange={onToggleAllowStudentJustifications}
+                        />
+                      }
+                    />
+                  )}
+                </MacGroupBox>
+
+                <MacGroupBox
+                  title={pickText(currentLang, { pl: 'Frekwencja', en: 'Attendance' })}
+                  noPadding
+                >
+                  <MacFormRow
+                    isLast
+                    title={pickText(currentLang, { pl: 'Przedmioty zawodowe (próg 75%)', en: 'Vocational subjects (75% threshold)' })}
+                    subtitle={
+                      vocationalSubjects.length > 0
+                        ? pickText(currentLang, {
+                            pl: `Wybrane: ${vocationalSubjects.length} · wyświetlane na górze Frekwencji`,
+                            en: `Selected: ${vocationalSubjects.length} · prioritized in Attendance`
+                          })
+                        : pickText(currentLang, {
+                            pl: 'Wybierz przedmioty wymagające co najmniej 75% obecności',
+                            en: 'Select subjects requiring at least 75% attendance'
+                          })
+                    }
+                    trailing={
+                      <MacPushButton
+                        size="rg"
+                        variant="bordered"
+                        onClick={() => setShowVocationalList(true)}
+                      >
+                        {pickText(currentLang, { pl: 'Otwórz listę', en: 'Open list' })}
+                      </MacPushButton>
+                    }
+                  />
+                </MacGroupBox>
+              </>
+            ))}
 
           {pane === 'diagnostics' && (
             <div className="flex flex-col gap-4">

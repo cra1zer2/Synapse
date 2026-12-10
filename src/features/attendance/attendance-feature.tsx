@@ -23,6 +23,7 @@ import { addRequestLog } from '@/utils/request-logger.util'
 import { useSubTabMotion } from '@/hooks/subtab-motion.hook'
 import { UiScreen } from '@/components/ui/ui-screen'
 import { UiSegmentedControl } from '@/components/ui/ui-controls'
+import { useSubtabTransition } from '@/hooks/subtab-transition.hook'
 import { UiEmptyState } from '@/components/ui/ui-empty-state'
 import { UiSpinner } from '@/components/ui/ui-spinner'
 import { AttendanceView } from './attendance-view'
@@ -229,6 +230,7 @@ interface AttendanceFeatureProps {
   onRetry: () => void
   timetableData: SmartTimetableResult | null
   showFullSubjectNames: boolean
+  vocationalSubjects?: string[]
   isStudent: boolean
   canSubmitExcuse: boolean
   lang: AppLanguage
@@ -245,6 +247,7 @@ export function AttendanceFeature({
   onRetry,
   timetableData,
   showFullSubjectNames,
+  vocationalSubjects = [],
   isStudent,
   canSubmitExcuse,
   lang,
@@ -261,6 +264,9 @@ export function AttendanceFeature({
     onNestedOverlayChange?.(hasChildOverlay)
   }, [hasChildOverlay, onNestedOverlayChange])
 
+  const { displayed: displayedAttendanceTab, transitionClass: attendanceTabTransition } =
+    useSubtabTransition(controller.attendanceViewTab)
+
   const tabsAndBody = attendanceData ? (
     <div className="flex flex-col gap-3.5">
       <UiSegmentedControl<'summary' | 'journal'>
@@ -271,14 +277,12 @@ export function AttendanceFeature({
           { id: 'journal', label: pickText(lang, { pl: 'Dziennik', en: 'Journal' }) }
         ]}
       />
-      <div
-        key={controller.attendanceViewTab}
-        className={controller.subTabAnimClass}
-      >
-        {controller.attendanceViewTab === 'summary' ? (
+      <div className={attendanceTabTransition}>
+        {displayedAttendanceTab === 'summary' ? (
           <AttendanceView
             attendanceData={attendanceData}
             showFullSubjectNames={showFullSubjectNames}
+            vocationalSubjects={vocationalSubjects}
             isStudent={isStudent}
             canSubmitExcuse={canSubmitExcuse}
             onSelectSubject={controller.setSelectedSubjectDetail}

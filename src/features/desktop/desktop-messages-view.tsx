@@ -2,7 +2,10 @@
 
 import React, { useMemo, useState, useEffect, ReactNode } from 'react'
 import {
+  ArrowLeftRight,
   Check,
+  ChevronDown,
+  ChevronUp,
   Download,
   Eye,
   Inbox,
@@ -12,8 +15,12 @@ import {
   Plus,
   Reply,
   Send,
+  ShieldAlert,
+  Trash2,
+  User,
   X
 } from 'lucide-react'
+import { SavedAccount } from '@/models/account.model'
 import {
   AnnouncementItem,
   MessageAttachment,
@@ -22,8 +29,13 @@ import {
 } from '@/models/message.model'
 import { AppDictionary, AppLanguage, getLanguageMeta, pickText } from '@/config/dictionary.config'
 import { cleanSenderName } from '@/utils/text.util'
-import { resolveAvatarLetter } from '@/utils/account.util'
+import { isStudentUsername, resolveAvatarLetter } from '@/utils/account.util'
 import { formatHumanDate } from '@/utils/date.util'
+import {
+  MessageReplyContext,
+  formatLibrusReplyQuote,
+  splitLibrusMessageThread
+} from '@/utils/message-thread.util'
 import { UiSpinner } from '@/components/ui/ui-spinner'
 import { cn } from '@/utils/cn.util'
 import {
@@ -55,7 +67,17 @@ interface DesktopMessagesViewProps {
     attachments?: MessageAttachment[]
   ) => void
   onDownloadAttachment: (att: MessageAttachment) => Promise<boolean>
-  onSendMessage: (receiverId: number | number[], title: string, body: string) => Promise<boolean>
+  onSendMessage: (
+    receiverId: number | number[],
+    title: string,
+    body: string,
+    replyContext?: { messageId: number | string; folder: 'inbox' | 'sent'; quotedText?: string }
+  ) => Promise<boolean>
+  onDeleteMessage?: (msgId: number | string, folder: 'inbox' | 'sent') => Promise<boolean>
+  activeUsername?: string
+  activeProfileName?: string
+  savedAccounts?: SavedAccount[]
+  onSwitchAccount?: (account: SavedAccount) => void
   lang: AppLanguage
   t: AppDictionary
   initialMessage?: MessageItem | null
@@ -113,6 +135,11 @@ export function DesktopMessagesView({
   onMarkMessageRead,
   onDownloadAttachment,
   onSendMessage,
+  onDeleteMessage,
+  activeUsername = '',
+  activeProfileName,
+  savedAccounts = [],
+  onSwitchAccount,
   lang,
   t,
   initialMessage,
@@ -129,11 +156,16 @@ export function DesktopMessagesView({
   const [downloadingPath, setDownloadingPath] = useState<string | null>(null)
 
   const [selectedNotice, setSelectedNotice] = useState<AnnouncementItem | null>(null)
+  const [showQuotedInReader, setShowQuotedInReader] = useState(false)
+  const [deletingMsgId, setDeletingMsgId] = useState<string | null>(null)
+  const [pendingDeleteMsg, setPendingDeleteMsg] = useState<MessageItem | null>(null)
 
   // Compose state
   const [composeRecipients, setComposeRecipients] = useState<ReceiverItem[]>([])
   const [composeTitle, setComposeTitle] = useState('')
   const [composeBody, setComposeBody] = useState('')
+  const [replyContext, setReplyContext] = useState<MessageReplyContext | null>(null)
+  const [showQuotedInCompose, setShowQuotedInCompose] = useState(false)
   const [recipientQuery, setRecipientQuery] = useState('')
   const [showRecipientList, setShowRecipientList] = useState(false)
   const [isSending, setIsSending] = useState(false)
@@ -141,6 +173,33 @@ export function DesktopMessagesView({
 
   const folder: 'inbox' | 'sent' = mode === 'sent' ? 'sent' : 'inbox'
   const activeMessagesList = mode === 'sent' ? sentMessages : messages
+  const activeAccount = useMemo(
+    () =>
+      savedAccounts.find((a) => a.username.trim().toLowerCase() === activeUsername.trim().toLowerCase()) ||
+      savedAccounts.find((a) => a.isActive) ||
+      savedAccounts[0],
+    [savedAccounts, activeUsername]
+  )
+  const senderUsername = activeUsername || activeAccount?.username || ''
+  const senderIsStudent = isStudentUsername(senderUsername)
+  const senderDisplayName =
+    (activeProfileName && activeProfileName !== 'Konto Librus' ? activeProfileName : '') ||
+    (activeAccount?.profile?.fullName && activeAccount.profile.fullName !== 'Konto Librus'
+      ? activeAccount.profile.fullName
+      : '') ||
+    senderUsername
+  const otherAccounts = useMemo(
+    () => savedAccounts.filter((a) => a.username.trim().toLowerCase() !== senderUsername.trim().toLowerCase()),
+    [savedAccounts, senderUsername]
+  )
+
+  useEffect(() => {
+    setSelectedMsg(null)
+    setSelectedNotice(null)
+    setPendingDeleteMsg(null)
+    setReaderContent('')
+    setReaderAttachments([])
+  }, [senderUsername])
 
   const filteredMessages = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -169,9 +228,12 @@ export function DesktopMessagesView({
   }, [announcements, searchQuery])
 
   const selectMessageItem = async (msg: MessageItem) => {
-    setLocalReadIds((prev) => ({ ...prev, [String(msg.id)]: true }))
-    onMarkMessageRead(msg.id, folder)
+    if (folder === 'inbox') {
+      setLocalReadIds((prev) => ({ ...prev, [String(msg.id)]: true }))
+      onMarkMessageRead(msg.id, folder)
+    }
     setSelectedMsg(msg)
+    setShowQuotedInReader(false)
 
     if (msg.content) {
       setReaderContent(msg.content)
@@ -196,6 +258,19 @@ export function DesktopMessagesView({
     setIsLoadingContent(false)
   }
 
+  const handleDeleteMsg = async (msg: MessageItem) => {
+    if (!onDeleteMessage || deletingMsgId) return
+    const key = String(msg.id)
+    setDeletingMsgId(key)
+    const ok = await onDeleteMessage(msg.id, folder)
+    setDeletingMsgId(null)
+    if (ok && selectedMsg?.id === msg.id) {
+      setSelectedMsg(null)
+      setReaderContent('')
+      setReaderAttachments([])
+    }
+  }
+
   useEffect(() => {
     if (initialMessage && mode !== 'notices') {
       selectMessageItem(initialMessage)
@@ -216,6 +291,7 @@ export function DesktopMessagesView({
     setReaderAttachments([])
     setIsLoadingContent(false)
     setSelectedNotice(null)
+    setPendingDeleteMsg(null)
   }, [mode])
 
   useEffect(() => {
@@ -224,6 +300,8 @@ export function DesktopMessagesView({
     }
     if (!isComposeOpen) {
       setShowRecipientList(false)
+      setReplyContext(null)
+      setShowQuotedInCompose(false)
     }
   }, [isComposeOpen, receivers.length, ensureReceivers])
 
@@ -252,6 +330,14 @@ export function DesktopMessagesView({
     setComposeRecipients(found ? [found] : [])
     setComposeTitle(msg.subject.toLowerCase().startsWith('re:') ? msg.subject : `Re: ${msg.subject}`)
     setComposeBody('')
+    setReplyContext({
+      messageId: msg.id,
+      folder,
+      sender: cleanSenderName(msg.sender) || msg.sender,
+      date: msg.date,
+      quotedBody: readerContent || msg.content || ''
+    })
+    setShowQuotedInCompose(false)
     setSendSuccess(false)
     onOpenCompose()
   }
@@ -263,12 +349,21 @@ export function DesktopMessagesView({
     const ok = await onSendMessage(
       composeRecipients.map((r) => r.id),
       composeTitle,
-      composeBody
+      composeBody,
+      replyContext
+        ? {
+            messageId: replyContext.messageId,
+            folder: replyContext.folder,
+            quotedText: formatLibrusReplyQuote(replyContext.sender, replyContext.date, replyContext.quotedBody)
+          }
+        : undefined
     )
     setIsSending(false)
     if (ok) {
       setSendSuccess(true)
       setComposeBody('')
+      setReplyContext(null)
+      setShowQuotedInCompose(false)
       setTimeout(() => {
         setSendSuccess(false)
         setComposeRecipients([])
@@ -373,15 +468,23 @@ export function DesktopMessagesView({
             </div>
           ) : filteredMessages.length > 0 ? (
             filteredMessages.map((msg) => {
-              const isRead = msg.isRead || Boolean(localReadIds[String(msg.id)])
+              const isRead = folder === 'sent' ? Boolean(msg.isRead) : msg.isRead || Boolean(localReadIds[String(msg.id)])
               const isSel = selectedMsg?.id === msg.id
+              const isDelBusy = deletingMsgId === String(msg.id)
               return (
-                <button
+                <div
                   key={msg.id}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => selectMessageItem(msg)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      selectMessageItem(msg)
+                    }
+                  }}
                   className={cn(
-                    'w-full px-4 py-3 text-left flex flex-col gap-1 cursor-pointer transition-colors',
+                    'group w-full px-4 py-3 text-left flex flex-col gap-1 cursor-pointer transition-colors outline-none',
                     isSel ? 'bg-[var(--ios-blue-subtle)]/55' : 'hover:bg-[var(--mac-fill-4)]'
                   )}
                 >
@@ -391,7 +494,9 @@ export function DesktopMessagesView({
                         <span className="w-2 h-2 rounded-full bg-[var(--mac-blue)] shrink-0" />
                       )}
                       {folder === 'sent' && isRead && (
-                        <Eye className="w-3 h-3 text-[var(--mac-blue)] shrink-0" />
+                        <span title={pickText(lang, { pl: 'Odczytano przez odbiorcę', en: 'Read by recipient' })} className="inline-flex shrink-0">
+                          <Eye className="w-3 h-3 text-[var(--mac-blue)]" />
+                        </span>
                       )}
                       <span className="text-[12px] font-semibold text-[var(--mac-blue)] truncate">
                         {cleanSenderName(msg.sender)}
@@ -404,6 +509,28 @@ export function DesktopMessagesView({
                       <span className="text-[11px] text-[var(--mac-label-2)] tabular-nums">
                         {formatHumanDate(msg.date, hasExplicitTime(msg.date), lang)}
                       </span>
+                      {onDeleteMessage && (
+                        <button
+                          type="button"
+                          disabled={Boolean(deletingMsgId)}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setPendingDeleteMsg(msg)
+                          }}
+                          title={pickText(lang, { pl: 'Usuń wiadomość', en: 'Delete message' })}
+                          aria-label={pickText(lang, { pl: 'Usuń wiadomość', en: 'Delete message' })}
+                          className={cn(
+                            'w-6 h-6 rounded-full inline-flex items-center justify-center text-[var(--mac-label-3)] hover:text-[var(--mac-red)] hover:bg-[var(--ios-red-subtle)] transition-all cursor-pointer',
+                            isDelBusy ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
+                          )}
+                        >
+                          {isDelBusy ? (
+                            <UiSpinner size="small" className="text-[var(--mac-red)]" />
+                          ) : (
+                            <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
+                          )}
+                        </button>
+                      )}
                     </div>
                   </div>
                   <div
@@ -414,7 +541,7 @@ export function DesktopMessagesView({
                   >
                     {msg.subject}
                   </div>
-                </button>
+                </div>
               )
             })
           ) : (
@@ -431,7 +558,7 @@ export function DesktopMessagesView({
         {mode === 'notices' ? (
           selectedNotice ? (
             <div className="max-w-3xl mx-auto">
-              <MacGroupBox noPadding>
+            <MacGroupBox noPadding>
                 <div className="p-5 flex flex-col gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-full bg-[var(--ios-purple-subtle)] text-[var(--mac-purple)] flex items-center justify-center font-bold text-[13px] shrink-0">
@@ -483,16 +610,29 @@ export function DesktopMessagesView({
                     </div>
                   </div>
 
-                  {!isNoReply && (
-                    <MacPushButton
-                      variant="tinted"
-                      size="lg"
-                      onClick={() => handleReply(selectedMsg)}
-                      icon={<Reply className="w-3.5 h-3.5" />}
-                    >
-                      {t.replyAction}
-                    </MacPushButton>
-                  )}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {!isNoReply && (
+                      <MacPushButton
+                        variant="tinted"
+                        size="lg"
+                        onClick={() => handleReply(selectedMsg)}
+                        icon={<Reply className="w-3.5 h-3.5" />}
+                      >
+                        {t.replyAction}
+                      </MacPushButton>
+                    )}
+                    {onDeleteMessage && (
+                      <MacPushButton
+                        variant="ghost"
+                        size="lg"
+                        loading={deletingMsgId === String(selectedMsg.id)}
+                        onClick={() => setPendingDeleteMsg(selectedMsg)}
+                        icon={<Trash2 className="w-3.5 h-3.5 text-[var(--mac-red)]" />}
+                        title={pickText(lang, { pl: 'Usuń wiadomość', en: 'Delete message' })}
+                        aria-label={pickText(lang, { pl: 'Usuń wiadomość', en: 'Delete message' })}
+                      />
+                    )}
+                  </div>
                 </div>
 
                 <h2 className="text-[19px] font-bold text-[var(--mac-label-1)] leading-snug break-words">
@@ -545,9 +685,41 @@ export function DesktopMessagesView({
                     </div>
                   )}
 
-                  <div className="border-t border-[var(--mac-row-divider)] p-5 text-[14px] leading-[1.7] text-[var(--mac-label-1)] whitespace-pre-wrap select-text">
-                    {renderClickableText(readerContent || t.emptyMessageContent)}
-                  </div>
+                  {(() => {
+                    const { latest, quoted } = splitLibrusMessageThread(readerContent || t.emptyMessageContent)
+                    return (
+                      <div className="border-t border-[var(--mac-row-divider)] p-5 flex flex-col gap-4">
+                        <div className="text-[14px] leading-[1.7] text-[var(--mac-label-1)] whitespace-pre-wrap select-text">
+                          {renderClickableText(latest)}
+                        </div>
+                        {quoted && (
+                          <div className="flex flex-col gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() => setShowQuotedInReader((p) => !p)}
+                              className="self-start inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--mac-label-2)] hover:text-[var(--mac-label-1)] cursor-pointer transition-colors"
+                            >
+                              {showQuotedInReader ? (
+                                <ChevronUp className="w-3.5 h-3.5" />
+                              ) : (
+                                <ChevronDown className="w-3.5 h-3.5" />
+                              )}
+                              <span>
+                                {showQuotedInReader
+                                  ? pickText(lang, { pl: 'Ukryj poprzednie odpowiedzi', en: 'Hide previous replies' })
+                                  : pickText(lang, { pl: 'Pokaż poprzednie odpowiedzi', en: 'Show previous replies' })}
+                              </span>
+                            </button>
+                            {showQuotedInReader && (
+                              <div className="pl-3.5 border-l-2 border-[var(--mac-separator)] text-[13px] leading-[1.65] text-[var(--mac-label-2)] whitespace-pre-wrap select-text">
+                                {renderClickableText(quoted)}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })()}
                 </>
               )}
             </MacGroupBox>
@@ -597,6 +769,89 @@ export function DesktopMessagesView({
           </div>
         ) : (
           <form onSubmit={handleSend} className="flex flex-col gap-3.5">
+            {senderUsername && (
+              <div
+                className={cn(
+                  'rounded-[12px] px-3.5 py-2.5 flex items-center justify-between gap-3 border',
+                  senderIsStudent
+                    ? 'bg-[var(--mac-group-bg)] border-[var(--mac-group-border)]'
+                    : 'bg-[var(--ios-orange-subtle)]/50 border-[var(--mac-orange)]/40'
+                )}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className={cn(
+                      'w-7 h-7 rounded-full flex items-center justify-center shrink-0',
+                      senderIsStudent
+                        ? 'bg-[var(--mac-fill-2)] text-[var(--mac-label-2)]'
+                        : 'bg-[var(--mac-orange)] text-white'
+                    )}
+                  >
+                    {senderIsStudent ? <User className="w-3.5 h-3.5" /> : <ShieldAlert className="w-3.5 h-3.5" />}
+                  </span>
+                  <div className="min-w-0 flex flex-col">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--mac-label-2)] shrink-0">
+                        {pickText(lang, { pl: 'Wysyłasz jako:', en: 'Sending as:' })}
+                      </span>
+                      <span
+                        className={cn(
+                          'px-1.5 py-0.2 rounded-full text-[10px] font-bold uppercase tracking-wide shrink-0',
+                          senderIsStudent
+                            ? 'bg-[var(--mac-fill-2)] text-[var(--mac-label-2)]'
+                            : 'bg-[var(--mac-orange)]/20 text-[var(--mac-orange)]'
+                        )}
+                      >
+                        {senderIsStudent
+                          ? pickText(lang, { pl: 'Uczeń', en: 'Student' })
+                          : pickText(lang, { pl: 'Rodzic', en: 'Parent' })}
+                      </span>
+                    </div>
+                    <span className="text-[12.5px] font-semibold text-[var(--mac-label-1)] truncate">
+                      {senderDisplayName}
+                    </span>
+                  </div>
+                </div>
+                {onSwitchAccount && otherAccounts.length > 0 && (
+                  otherAccounts.length === 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => onSwitchAccount(otherAccounts[0])}
+                      className="px-2.5 py-1.5 rounded-full bg-[var(--mac-window-bg)] hover:bg-[var(--mac-fill-3)] border border-[var(--mac-group-border)] text-[11.5px] font-semibold text-[var(--mac-label-1)] inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                    >
+                      <ArrowLeftRight className="w-3 h-3 text-[var(--mac-blue)]" />
+                      <span>
+                        {pickText(lang, { pl: 'Przełącz na:', en: 'Switch to:' })}{' '}
+                        {isStudentUsername(otherAccounts[0].username)
+                          ? pickText(lang, { pl: 'Uczeń', en: 'Student' })
+                          : pickText(lang, { pl: 'Rodzic', en: 'Parent' })}
+                      </span>
+                    </button>
+                  ) : (
+                    <select
+                      value={senderUsername}
+                      onChange={(e) => {
+                        const target = savedAccounts.find((a) => a.username === e.target.value)
+                        if (target) onSwitchAccount(target)
+                      }}
+                      className="h-[28px] px-2.5 rounded-full bg-[var(--mac-window-bg)] border border-[var(--mac-group-border)] text-[11.5px] font-semibold text-[var(--mac-label-1)] cursor-pointer outline-none"
+                    >
+                      {savedAccounts.map((acc) => {
+                        const roleText = isStudentUsername(acc.username)
+                          ? pickText(lang, { pl: 'Uczeń', en: 'Student' })
+                          : pickText(lang, { pl: 'Rodzic', en: 'Parent' })
+                        return (
+                          <option key={acc.username} value={acc.username}>
+                            {`${roleText} · ${acc.profile?.fullName || acc.username}`}
+                          </option>
+                        )
+                      })}
+                    </select>
+                  )
+                )}
+              </div>
+            )}
+
             <MacGroupBox noPadding>
               <div className="mac-divide-y">
                 {/* To field */}
@@ -698,12 +953,85 @@ export function DesktopMessagesView({
               onClick={() => setShowRecipientList(false)}
               onChange={(e) => setComposeBody(e.target.value)}
               placeholder={t.messagePlaceholder}
-              rows={10}
+              rows={replyContext ? 7 : 10}
               required
               className="w-full p-3.5 rounded-[12px] bg-[var(--mac-group-bg)] border border-[var(--mac-group-border)] text-[13px] leading-relaxed text-[var(--mac-label-1)] placeholder-[var(--mac-label-2)] outline-none mac-input-focus resize-none"
             />
+            {replyContext && replyContext.quotedBody && (
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowQuotedInCompose((p) => !p)}
+                  className="self-start inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--mac-label-2)] hover:text-[var(--mac-label-1)] cursor-pointer transition-colors"
+                >
+                  {showQuotedInCompose ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {showQuotedInCompose
+                      ? pickText(lang, { pl: 'Ukryj poprzednie odpowiedzi', en: 'Hide previous replies' })
+                      : pickText(lang, { pl: 'Pokaż poprzednie odpowiedzi', en: 'Show previous replies' })}
+                  </span>
+                </button>
+                {showQuotedInCompose && (
+                  <div className="max-h-[160px] overflow-y-auto p-3 rounded-[10px] bg-[var(--mac-fill-4)] border-l-2 border-[var(--mac-separator)] text-[12px] leading-relaxed text-[var(--mac-label-2)] whitespace-pre-wrap">
+                    {replyContext.quotedBody}
+                  </div>
+                )}
+              </div>
+            )}
           </form>
         )}
+      </MacDialogWindow>
+
+      <MacDialogWindow
+        isOpen={Boolean(pendingDeleteMsg)}
+        onClose={() => {
+          if (!deletingMsgId) setPendingDeleteMsg(null)
+        }}
+        title={pickText(lang, { pl: 'Usunąć wiadomość?', en: 'Delete message?' })}
+        widthClass="max-w-[380px]"
+        heightClass="max-h-[90vh]"
+      >
+        <div className="flex flex-col gap-4 select-none">
+          {pendingDeleteMsg?.subject && (
+            <div className="text-[13px] font-semibold text-[var(--mac-label-1)] leading-snug break-words">
+              {pendingDeleteMsg.subject}
+            </div>
+          )}
+          <p className="text-[12px] text-[var(--mac-label-2)] leading-relaxed">
+            {pickText(lang, {
+              pl: 'Wiadomość zostanie usunięta również w dzienniku Librus Synergia.',
+              en: 'This message will also be deleted from Librus Synergia.'
+            })}
+          </p>
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <MacPushButton
+              variant="bordered"
+              size="lg"
+              disabled={Boolean(deletingMsgId)}
+              onClick={() => setPendingDeleteMsg(null)}
+            >
+              {t.cancel}
+            </MacPushButton>
+            <MacPushButton
+              variant="destructive"
+              size="lg"
+              loading={Boolean(deletingMsgId)}
+              disabled={Boolean(deletingMsgId)}
+              onClick={async () => {
+                if (!pendingDeleteMsg) return
+                const target = pendingDeleteMsg
+                await handleDeleteMsg(target)
+                setPendingDeleteMsg(null)
+              }}
+            >
+              {pickText(lang, { pl: 'Usuń', en: 'Delete' })}
+            </MacPushButton>
+          </div>
+        </div>
       </MacDialogWindow>
     </div>
   )

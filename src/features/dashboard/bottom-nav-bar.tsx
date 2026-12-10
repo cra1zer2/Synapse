@@ -64,7 +64,6 @@ export function BottomNavBar({
     },
   ]
 
-  const activeIndex = Math.max(0, items.findIndex((i) => i.id === activeTab))
   const mobileRecedeStyle = isReceded
     ? {
         transform: 'translate3d(-' + IOS_PARALLAX_PERCENT + '%, 0, 0)',
@@ -78,34 +77,13 @@ export function BottomNavBar({
       }
 
   return createPortal(
-    <>
-      <div
-        aria-hidden="true"
-        data-ios-root-companion="true"
-        style={{
-          ...mobileRecedeStyle,
-          pointerEvents: 'none',
-          background:
-            'linear-gradient(to top, var(--ios-bg) 0%, color-mix(in srgb, var(--ios-bg) 78%, transparent) 54%, transparent 100%)',
-          WebkitMaskImage: 'linear-gradient(to top, black 0%, black 46%, transparent 100%)',
-          maskImage: 'linear-gradient(to top, black 0%, black 46%, transparent 100%)'
-        }}
-        className="fixed inset-x-0 bottom-0 h-[calc(env(safe-area-inset-bottom,0px)+116px)] z-20 backdrop-blur-md select-none"
-      />
-      <nav
-        aria-label="Primary navigation"
-        data-ios-root-companion="true"
-        style={mobileRecedeStyle}
-        className="fixed bottom-[max(calc(env(safe-area-inset-bottom,0px)+10px),14px)] left-3 right-3 max-w-[460px] mx-auto z-30 bg-[var(--ios-glass-surface-strong)] backdrop-blur-xl backdrop-saturate-150 border border-[var(--ios-glass-border)] rounded-full p-1.5 shadow-[var(--ios-modal-shadow)] select-none"
-      >
-      <div className="relative grid grid-cols-4">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 w-1/4 p-[1px] transition-transform duration-[300ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform"
-          style={{ transform: 'translate3d(' + activeIndex * 100 + '%, 0, 0)' }}
-        >
-          <div className="w-full h-full rounded-full bg-[var(--ios-element)]" />
-        </div>
+    <nav
+      aria-label="Primary navigation"
+      data-ios-root-companion="true"
+      style={mobileRecedeStyle}
+      className="fixed inset-x-0 bottom-0 z-30 bg-[color-mix(in_srgb,var(--ios-card)_92%,transparent)] backdrop-blur-xl border-t border-[var(--ios-separator)] pt-1 pb-[max(env(safe-area-inset-bottom,0px),16px)] select-none"
+    >
+      <div className="w-full max-w-[480px] mx-auto grid grid-cols-4 h-[50px]">
         {items.map((item) => {
           const active = activeTab === item.id
           return (
@@ -114,32 +92,28 @@ export function BottomNavBar({
               type="button"
               onClick={() => onSelectTab(item.id)}
               className={cn(
-                'relative z-10 h-[50px] rounded-full flex flex-col items-center justify-center gap-0.5 px-1 transition-[color,transform] duration-150 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.92] cursor-pointer outline-none focus:outline-none',
+                'relative flex flex-col items-center justify-center gap-[3px] px-1 transition-colors duration-150 active:opacity-60 cursor-pointer outline-none focus:outline-none',
                 active
                   ? 'text-[var(--ios-blue)] font-semibold'
                   : 'text-[var(--ios-secondary)] hover:text-[var(--ios-label)] font-medium'
               )}
             >
-              <div
-                className={cn(
-                  'relative flex items-center justify-center transition-transform duration-200 ease-[cubic-bezier(0.32,0.72,0,1)]',
-                  active && 'scale-[1.06]'
-                )}
-              >
+              <div className="relative flex items-center justify-center">
                 {item.renderIcon(active)}
                 {typeof item.badge === 'number' && item.badge > 0 && (
-                  <span className="absolute -top-1 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[var(--ios-red)] text-white text-[9.5px] font-bold flex items-center justify-center leading-none border-[1.5px] border-[var(--ios-bg)] tabular-nums">
+                  <span className="absolute -top-1 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[var(--ios-red)] text-white text-[9.5px] font-bold flex items-center justify-center leading-none tabular-nums">
                     {item.badge > 99 ? '99+' : item.badge}
                   </span>
                 )}
               </div>
-              <span className="text-[10.5px] leading-tight truncate max-w-full px-1">{item.label}</span>
+              <span className="text-[10px] tracking-[-0.1px] leading-none truncate max-w-full px-1">
+                {item.label}
+              </span>
             </button>
           )
         })}
       </div>
-      </nav>
-    </>,
+    </nav>,
     document.body
   )
 }

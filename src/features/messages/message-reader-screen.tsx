@@ -6,14 +6,16 @@
 
 'use client'
 
-import { ReactNode, useState } from 'react'
-import { Download, Paperclip, Reply } from 'lucide-react'
+import { ReactNode, useEffect, useState } from 'react'
+import { ChevronDown, ChevronUp, Download, Paperclip, Reply, Trash2 } from 'lucide-react'
 import { MessageItem, MessageAttachment } from '@/models/message.model'
 import { AppDictionary, AppLanguage, pickText } from '@/config/dictionary.config'
 import { cleanSenderName } from '@/utils/text.util'
 import { formatHumanDate } from '@/utils/date.util'
+import { splitLibrusMessageThread } from '@/utils/message-thread.util'
 import { UiScreen } from '@/components/ui/ui-screen'
 import { UiCard } from '@/components/ui/ui-controls'
+import { UiAlert } from '@/components/ui/ui-alert'
 import { UiSpinner } from '@/components/ui/ui-spinner'
 
 interface MessageReaderScreenProps {
@@ -26,6 +28,7 @@ interface MessageReaderScreenProps {
   onDownloadAttachment?: (att: MessageAttachment) => Promise<boolean>
   onClose: () => void
   onReply: (message: MessageItem) => void
+  onDelete?: (message: MessageItem) => Promise<void>
   renderContent: (text: string) => ReactNode
   lang?: AppLanguage
   t: AppDictionary
@@ -41,11 +44,20 @@ export function MessageReaderScreen({
   onDownloadAttachment,
   onClose,
   onReply,
+  onDelete,
   renderContent,
   lang = 'pl',
   t
 }: MessageReaderScreenProps) {
   const [downloadingPath, setDownloadingPath] = useState<string | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [showQuoted, setShowQuoted] = useState(false)
+
+  useEffect(() => {
+    setShowQuoted(false)
+    setConfirmDeleteOpen(false)
+  }, [message?.id, isOpen])
 
   const isNoReply = Boolean(
     message &&
@@ -63,29 +75,67 @@ export function MessageReaderScreen({
     }
   }
 
+  const handleConfirmDelete = async () => {
+    if (!message || !onDelete || isDeleting) return
+    setIsDeleting(true)
+    try {
+      await onDelete(message)
+      setConfirmDeleteOpen(false)
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  const readerFooter =
+    message && (onDelete || !isNoReply) ? (
+      <div className="w-full bg-[color-mix(in_srgb,var(--ios-card)_92%,transparent)] backdrop-blur-xl border-t border-[var(--ios-separator)] pt-1.5 pb-[max(env(safe-area-inset-bottom,0px),16px)] select-none">
+        <div className="w-full max-w-[480px] mx-auto px-4 h-[48px] flex items-center justify-between gap-3">
+          {onDelete ? (
+            <button
+              type="button"
+              disabled={isDeleting}
+              onClick={() => setConfirmDeleteOpen(true)}
+              aria-label={pickText(lang, { pl: 'Usuń wiadomość', en: 'Delete message' })}
+              className="inline-flex items-center gap-1.5 text-[15px] font-medium text-[var(--ios-red)] active:opacity-60 transition-opacity cursor-pointer disabled:opacity-40 py-2"
+            >
+              {isDeleting ? (
+                <UiSpinner size="small" className="text-[var(--ios-red)]" />
+              ) : (
+                <Trash2 className="w-[18px] h-[18px]" strokeWidth={2.1} />
+              )}
+              <span>{pickText(lang, { pl: 'Usuń', en: 'Delete' })}</span>
+            </button>
+          ) : (
+            <div />
+          )}
+
+          {!isNoReply && (
+            <button
+              type="button"
+              onClick={() => onReply(message)}
+              className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-[var(--ios-blue)] active:opacity-60 transition-opacity cursor-pointer py-2"
+            >
+              <Reply className="w-[18px] h-[18px]" strokeWidth={2.2} />
+              <span>{t.replyAction}</span>
+            </button>
+          )}
+        </div>
+      </div>
+    ) : undefined
+
   return (
-    <UiScreen
-      isOpen={isOpen}
-      onClose={onClose}
-      title={t.messages}
-      backLabel={t.messagesInbox || t.backAction}
-      isSubView={true}
-      isReceded={isReceded}
-      className="z-[60]"
-      trailing={
-        message && !isNoReply ? (
-          <button
-            type="button"
-            onClick={() => onReply(message)}
-            className="flex items-center gap-1 text-[16px] font-normal leading-none text-[var(--ios-blue)] active:opacity-60 transition-opacity select-none h-full cursor-pointer"
-          >
-            <Reply className="w-[18px] h-[18px]" strokeWidth={2.2} />
-            <span>{t.replyAction}</span>
-          </button>
-        ) : null
-      }
-    >
-      <div className="flex flex-col gap-3.5 pb-16 select-none max-w-3xl mx-auto w-full">
+    <>
+      <UiScreen
+        isOpen={isOpen}
+        onClose={onClose}
+        title={t.messages}
+        backLabel={t.messagesInbox || t.backAction}
+        isSubView={true}
+        isReceded={isReceded}
+        className="z-[60]"
+        footer={readerFooter}
+      >
+        <div className="flex flex-col gap-3.5 pb-6 select-none max-w-3xl mx-auto w-full">
         {message ? (
           <>
             <UiCard className="p-4 sm:p-5 flex flex-col gap-2">
@@ -163,16 +213,76 @@ export function MessageReaderScreen({
                   </div>
                 )}
 
-                <UiCard className="p-4 sm:p-5">
-                  <div className="text-[15px] font-normal text-[var(--ios-label)] leading-[1.65] whitespace-pre-wrap select-text">
-                    {renderContent(content || t.emptyMessageContent)}
-                  </div>
-                </UiCard>
+                {(() => {
+                  const { latest, quoted } = splitLibrusMessageThread(content || t.emptyMessageContent)
+                  return (
+                    <UiCard className="p-4 sm:p-5 flex flex-col gap-3.5">
+                      <div className="text-[15px] font-normal text-[var(--ios-label)] leading-[1.65] whitespace-pre-wrap select-text">
+                        {renderContent(latest)}
+                      </div>
+                      {quoted && (
+                        <div className="flex flex-col gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => setShowQuoted((p) => !p)}
+                            className="self-start inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--ios-secondary)] active:opacity-60 cursor-pointer"
+                          >
+                            {showQuoted ? (
+                              <ChevronUp className="w-4 h-4" />
+                            ) : (
+                              <ChevronDown className="w-4 h-4" />
+                            )}
+                            <span>
+                              {showQuoted
+                                ? pickText(lang, { pl: 'Ukryj poprzednie odpowiedzi', en: 'Hide previous replies' })
+                                : pickText(lang, { pl: 'Pokaż poprzednie odpowiedzi', en: 'Show previous replies' })}
+                            </span>
+                          </button>
+                          {showQuoted && (
+                            <div className="pl-3.5 border-l-2 border-[var(--ios-separator)] text-[13.5px] leading-[1.6] text-[var(--ios-secondary)] whitespace-pre-wrap select-text">
+                              {renderContent(quoted)}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </UiCard>
+                  )
+                })()}
               </>
             )}
           </>
         ) : null}
       </div>
     </UiScreen>
+
+      <UiAlert
+        isOpen={Boolean(confirmDeleteOpen && message && onDelete)}
+        disableBackdropClose={isDeleting}
+        onClose={() => {
+          if (!isDeleting) setConfirmDeleteOpen(false)
+        }}
+        title={pickText(lang, { pl: 'Usunąć wiadomość?', en: 'Delete message?' })}
+        subtitle={message?.subject}
+        message={pickText(lang, {
+          pl: 'Wiadomość zostanie usunięta również w dzienniku Librus Synergia.',
+          en: 'This message will also be deleted from Librus Synergia.'
+        })}
+        actions={[
+          {
+            label: t.cancel,
+            variant: 'secondary',
+            disabled: isDeleting,
+            onClick: () => setConfirmDeleteOpen(false)
+          },
+          {
+            label: pickText(lang, { pl: 'Usuń', en: 'Delete' }),
+            variant: 'destructive-solid',
+            loading: isDeleting,
+            disabled: isDeleting,
+            onClick: handleConfirmDelete
+          }
+        ]}
+      />
+    </>
   )
 }

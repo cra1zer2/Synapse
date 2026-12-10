@@ -101,12 +101,14 @@ export function AttendanceDetailModal({
                           {item.date}
                         </span>
                         <span className="text-[12px] font-normal text-[var(--ios-secondary)] tracking-[-0.1px] leading-[16px] tabular-nums">
-                          {t.lessonNumberLabel(item.lessonNumber)} {item.time ? '(' + item.time + ')' : ''}
+                          {t.lessonNumberLabel(item.lessonNumber)} {item.time ? '· ' + item.time : ''}
                         </span>
                       </div>
+                    </div>
 
+                    <div className="flex items-center justify-between gap-2 mt-0.5">
                       {isPending ? (
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full ios-tile bg-[var(--ios-orange-subtle)] text-[var(--ios-orange)] tabular-nums">
+                        <span className="text-[13px] font-medium leading-snug text-[var(--ios-orange)]">
                           {t.pendingJustification}
                         </span>
                       ) : (
@@ -117,21 +119,15 @@ export function AttendanceDetailModal({
                           return (
                             <span
                               className={cn(
-                                'text-[12px] font-semibold px-2 py-0.5 rounded-full ios-tile tabular-nums',
-                                badgeStyle.bgClass,
+                                'text-[13px] font-medium leading-snug',
                                 badgeStyle.textClass
                               )}
                             >
-                              {item.type === 'sl' ? 'sL' : item.type.toLowerCase()}
+                              {item.typeName}
                             </span>
                           )
                         })()
                       )}
-                    </div>
-
-                    <div className="flex items-center justify-between text-[12px] leading-[16px] tracking-[-0.1px] text-[var(--ios-secondary)]">
-                      <span className="truncate pr-2 font-normal">{item.typeName}</span>
-                      {item.teacher && <span className="shrink-0 font-normal">{item.teacher}</span>}
                     </div>
                   </div>
                 )

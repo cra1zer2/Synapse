@@ -20,6 +20,7 @@ import { formatSubjectName } from '@/utils/text.util'
 import {
   formatDayDate,
   formatHumanDate,
+  getDaysDiff,
   getTodayIsoString,
   getWeekdayLongLabel
 } from '@/utils/date.util'
@@ -56,13 +57,34 @@ interface DesktopOverviewProps {
   onOpenGradeInGrades: (grade: GradeItem, subject: string) => void
 }
 
-function resolveDisplayDay(source: SmartTimetableResult | null, todayIso: string): DaySchedule | null {
+function resolveDisplayDay(
+  source: SmartTimetableResult | null,
+  todayIso: string,
+  currentMinutes: number
+): DaySchedule | null {
   if (!source) return null
   const exactToday = source.schedule?.find((d) => d.isToday || d.isoDate === todayIso)
-  if (exactToday && exactToday.lessons.length > 0) return exactToday
-  if (source.nextUpcomingDay && source.nextUpcomingDay.lessons.length > 0) return source.nextUpcomingDay
-  const nextWithLessons = source.schedule?.find((d) => d.isoDate >= todayIso && d.lessons.length > 0)
-  return nextWithLessons || exactToday || source.schedule?.[0] || null
+  if (exactToday) {
+    const activeTodayLessons = exactToday.lessons.filter((l) => !l.isCancelled)
+    if (activeTodayLessons.length > 0) {
+      const endTimes = activeTodayLessons
+        .map((l) => parseLessonTimeRange(l.time))
+        .filter((r) => r.isValid)
+        .map((r) => r.endMinutes)
+      const maxEnd = endTimes.length > 0 ? Math.max(...endTimes) : null
+      if (maxEnd === null || currentMinutes <= maxEnd) {
+        return exactToday
+      }
+    }
+  }
+  const nextInWeek = source.schedule?.find(
+    (d) => d.isoDate > todayIso && d.lessons.some((l) => !l.isCancelled)
+  )
+  if (nextInWeek) return nextInWeek
+  if (source.nextUpcomingDay && source.nextUpcomingDay.lessons.some((l) => !l.isCancelled)) {
+    return source.nextUpcomingDay
+  }
+  return exactToday || source.schedule?.[0] || null
 }
 
 export function DesktopOverview({
@@ -91,8 +113,19 @@ export function DesktopOverview({
   }, [])
 
   const scheduleSource = todayTimetableData || timetableData
-  const displayDay = useMemo(() => resolveDisplayDay(scheduleSource, todayIso), [scheduleSource, todayIso])
+  const displayDay = useMemo(
+    () => resolveDisplayDay(scheduleSource, todayIso, currentMinutes),
+    [scheduleSource, todayIso, currentMinutes]
+  )
   const isDisplayToday = Boolean(displayDay && (displayDay.isToday || displayDay.isoDate === todayIso))
+  const displayDayLabel = useMemo(() => {
+    if (!displayDay || isDisplayToday) return null
+    if (displayDay.isoDate) {
+      const diff = getDaysDiff(todayIso, displayDay.isoDate)
+      if (diff === 1) return pickText(lang, { pl: 'Jutro', en: 'Tomorrow' })
+    }
+    return getWeekdayLongLabel(displayDay.dayName, lang)
+  }, [displayDay, isDisplayToday, todayIso, lang])
 
   const lessonFocus = useMemo(() => {
     const lessons = displayDay?.lessons?.filter((l) => !l.isCancelled) || []
@@ -204,7 +237,9 @@ export function DesktopOverview({
                   ? pickText(lang, { pl: 'Teraz trwa', en: 'In progress' })
                   : lessonFocus?.state === 'next'
                     ? pickText(lang, { pl: 'Następna lekcja', en: 'Up next' })
-                    : pickText(lang, { pl: 'Plan lekcji', en: 'Schedule' })}
+                    : !isDisplayToday && displayDayLabel
+                      ? `${displayDayLabel} · ${pickText(lang, { pl: 'Pierwsza lekcja', en: 'First lesson' })}`
+                      : pickText(lang, { pl: 'Plan lekcji', en: 'Schedule' })}
               </span>
               <Calendar className="w-4 h-4 text-[var(--mac-blue)]" strokeWidth={1.9} />
             </div>
@@ -342,7 +377,11 @@ export function DesktopOverview({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
         <div className="lg:col-span-7 h-full flex flex-col gap-3.5">
           <MacGroupBox
-            title={dayTitle}
+            title={
+              !isDisplayToday && displayDayLabel
+                ? `${displayDayLabel} · ${dayTitle}`
+                : dayTitle
+            }
             className="flex-1 h-full"
             contentClassName="flex-1 flex flex-col"
             trailing={
@@ -541,19 +580,12 @@ export function DesktopOverview({
                           </span>
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={cn(
-                                'px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide shrink-0',
-                                st.bgClass,
-                                st.textClass
-                              )}
-                            >
-                              {badgeLabel}
-                            </span>
-                            <span className="text-[13px] font-semibold text-[var(--mac-label-1)] truncate">
-                              {title}
-                            </span>
+                          <div className="flex items-center gap-1.5 text-[11px] text-[var(--mac-label-2)] leading-tight">
+                            <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', st.dotClass)} />
+                            <span className="font-medium truncate">{badgeLabel}</span>
+                          </div>
+                          <div className="text-[13px] font-semibold text-[var(--mac-label-1)] truncate leading-snug mt-0.5">
+                            {title}
                           </div>
                           {ev.description && (
                             <p className="text-[11px] text-[var(--mac-label-2)] truncate mt-0.5">

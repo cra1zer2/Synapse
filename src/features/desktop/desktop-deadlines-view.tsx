@@ -169,10 +169,9 @@ export function DesktopDeadlinesView({
     return (
       <div className="flex flex-col gap-3.5">
         <div className="flex flex-col gap-1">
-          <div>
-            <span className={cn('px-2 py-0.5 rounded-[6px] text-[10px] font-semibold uppercase', st.bgClass, st.textClass)}>
-              {badgeLabel}
-            </span>
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--mac-label-2)]">
+            <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', st.dotClass)} />
+            <span>{badgeLabel}</span>
           </div>
           <h3 className="text-[16px] font-bold text-[var(--mac-label-1)] leading-snug">{title}</h3>
           <span className="text-[12px] text-[var(--mac-label-2)] tabular-nums">
@@ -188,28 +187,34 @@ export function DesktopDeadlinesView({
           </MacGroupBox>
         )}
 
-        <MacGroupBox noPadding>
-          <div className="mac-divide-y text-[12px]">
-            {selectedEvent.lessonNumber !== undefined && (
-              <div className="px-3 py-2 flex items-center justify-between">
-                <span className="text-[var(--mac-label-2)]">{pickText(lang, { pl: 'Lekcja', en: 'Period' })}</span>
-                <span className="font-medium text-[var(--mac-label-1)]">{t.lessonNumberLabel(selectedEvent.lessonNumber)}</span>
-              </div>
-            )}
-            {selectedEvent.time && (
-              <div className="px-3 py-2 flex items-center justify-between">
-                <span className="text-[var(--mac-label-2)]">{pickText(lang, { pl: 'Godziny', en: 'Time' })}</span>
-                <span className="font-medium text-[var(--mac-label-1)] tabular-nums">{selectedEvent.time}</span>
-              </div>
-            )}
-            {selectedEvent.teacher && (
-              <div className="px-3 py-2 flex items-center justify-between gap-2">
-                <span className="text-[var(--mac-label-2)] shrink-0">{t.teacherLabel}</span>
-                <span className="font-medium text-[var(--mac-label-1)] truncate text-right">{selectedEvent.teacher}</span>
-              </div>
-            )}
-          </div>
-        </MacGroupBox>
+        {(
+          (selectedEvent.lessonNumber !== undefined && selectedEvent.lessonNumber !== null) ||
+          Boolean(selectedEvent.time) ||
+          Boolean(selectedEvent.teacher)
+        ) && (
+          <MacGroupBox noPadding>
+            <div className="mac-divide-y text-[12px]">
+              {selectedEvent.lessonNumber !== undefined && selectedEvent.lessonNumber !== null && (
+                <div className="px-3 py-2 flex items-center justify-between">
+                  <span className="text-[var(--mac-label-2)]">{pickText(lang, { pl: 'Lekcja', en: 'Period' })}</span>
+                  <span className="font-medium text-[var(--mac-label-1)]">{t.lessonNumberLabel(selectedEvent.lessonNumber)}</span>
+                </div>
+              )}
+              {selectedEvent.time && (
+                <div className="px-3 py-2 flex items-center justify-between">
+                  <span className="text-[var(--mac-label-2)]">{pickText(lang, { pl: 'Godziny', en: 'Time' })}</span>
+                  <span className="font-medium text-[var(--mac-label-1)] tabular-nums">{selectedEvent.time}</span>
+                </div>
+              )}
+              {selectedEvent.teacher && (
+                <div className="px-3 py-2 flex items-center justify-between gap-2">
+                  <span className="text-[var(--mac-label-2)] shrink-0">{t.teacherLabel}</span>
+                  <span className="font-medium text-[var(--mac-label-1)] truncate text-right">{selectedEvent.teacher}</span>
+                </div>
+              )}
+            </div>
+          </MacGroupBox>
+        )}
 
         {selectedEvent.isoDate && (
           <MacPushButton
@@ -277,14 +282,9 @@ export function DesktopDeadlinesView({
                         </div>
                       </div>
 
-                      <span
-                        className={cn(
-                          'px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide shrink-0',
-                          st.bgClass,
-                          st.textClass
-                        )}
-                      >
-                        {badgeLabel}
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--mac-label-2)] shrink-0">
+                        <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', st.dotClass)} />
+                        <span>{badgeLabel}</span>
                       </span>
                     </button>
                   )

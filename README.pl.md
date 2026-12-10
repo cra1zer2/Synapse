@@ -1,4 +1,4 @@
-# Synapse — "E-Dziennik" `v0.4`
+# Synapse — "E-Dziennik" `v0.5`
 
 **[🇬🇧 English](README.md)** · **[🇵🇱 Polski](README.pl.md)**
 
@@ -8,7 +8,7 @@
 
 > **🚀 Podgląd na żywo i szybkie Demo:** Otwórz **[synapse-ten-smoky.vercel.app](https://synapse-ten-smoky.vercel.app)** i wpisz **`demo` / `demo`** (uczeń) lub **`demor` / `demo`** (rodzic), aby od razu przetestować aplikację na żywo bez własnego konta Librus.
 >
-> **🧪 Wczesna wersja rozwojowa (`v0.4.0`):** Synapse jest w aktywnym rozwoju w drodze do `v1.0.0`. Łączy już **układ komputerowy (Desktop PC Workspace)** (Pulpit, Tygodniowy plan 0–9, Oceny z symulatorem „Co jeśli?”, Frekwencja z e-Usprawiedliwieniami, Wiadomości i Ogłoszenia) z **wersją mobilną** (Widżety oraz Dolny pasek nawigacji), a kolejne poprawki i dopracowanie interfejsu trafiają w regularnych wydaniach `0.x`.
+> **🧪 Wczesna wersja rozwojowa (`v0.5.0`):** Synapse jest w aktywnym rozwoju w drodze do `v1.0.0`. Łączy już **układ komputerowy (Desktop PC Workspace)** (Pulpit, Tygodniowy plan 0–9, Oceny z symulatorem „Co jeśli?”, Frekwencja z e-Usprawiedliwieniami, Wiadomości i Ogłoszenia) z **wersją mobilną** (domyślny Dolny pasek nawigacji oraz opcjonalne Widżety), a kolejne poprawki i dopracowanie interfejsu trafiają w regularnych wydaniach `0.x`.
 
 > Zaprojektowany jako responsywna hybryda aplikacji webowej i PWA: płynne karty dotykowe oraz sprężyste przejścia na smartfonie i wielokolumnowe okno robocze w stylu macOS na monitorze — bez reklam, śledzenia i zewnętrznych serwerów.
 
@@ -64,19 +64,19 @@ Po zakończeniu wsparcia dla popularnych open-source’owych aplikacji mobilnych
 ## Główne możliwości
 
 - **Adaptacyjny interfejs na telefon i komputer**:
-  - **Telefon (`< 1024px`)**: Wybierz konfigurowalne **Widżety** (zmiana kolejności i widoczności kart) lub natywny **Dolny pasek nawigacji** (`Plan`, `Oceny`, `Frekwencja`, `Wiadomości`) ze zsynchronizowanym gestem cofania z krawędzi i spójnymi animacjami sprężynowymi.
-  - **Komputer (`≥ 1024px`)**: Zwijany panel boczny z licznikami nieprzeczytanych i alertów, 4-kolumnowy **Pulpit** ze stałą siatką lekcji 0–9, **Tygodniowa macierz planu 0–9** z interaktywnym kalendarzem i podglądem bieżącej lekcji, **Oceny** z trybem symulacji (ołówek), **Frekwencja** (Podsumowanie KPI, Dziennik odchyleń oraz e-Usprawiedliwienia), dzielony widok **Wiadomości i Ogłoszeń** oraz okno **Ustawień**.
-- **Plan lekcji, terminarz i eksport `.ics`**: Automatyczne łączenie lekcji dwugodzinnych, czytelne oznaczenia zastępstw i odwołań, lista sprawdzianów i zadań domowych oraz eksport do kalendarza systemowego.
+  - **Telefon (`< 1024px`)**: Domyślnie korzysta z natywnego **Dolnego paska nawigacji** (`Plan`, `Oceny`, `Frekwencja`, `Wiadomości`) ze zsynchronizowanym gestem cofania z krawędzi i płynnymi przejściami; w Ustawieniach można też przełączyć układ na konfigurowalne **Widżety**.
+  - **Komputer (`≥ 1024px`)**: Zwijany panel boczny z licznikami nieprzeczytanych i alertów, 4-kolumnowy **Pulpit** ze stałą siatką lekcji 0–9, **Tygodniowa macierz planu 0–9** z interaktywnym kalendarzem i podglądem bieżącej lekcji, **Oceny** z trybem symulacji (ołówek), **Frekwencja** (Podsumowanie KPI, Dziennik odchyleń, sekcja przedmiotów zawodowych 75% oraz e-Usprawiedliwienia), dzielony widok **Wiadomości i Ogłoszeń** oraz okno **Ustawień**.
+- **Plan lekcji, terminarz i eksport `.ics`**: Automatyczne łączenie lekcji dwugodzinnych, czytelne oznaczenia zastępstw (z poprzednim przedmiotem, nauczycielem i salą) i odwołań, lista sprawdzianów i zadań domowych oraz eksport do kalendarza systemowego.
 - **Średnia ważona i interaktywny symulator ocen**: Natychmiastowa średnia za semestr i cały rok (`+0.5 / -0.25`), stonowana kolorystyka wyróżniająca na czerwono wyłącznie oceny alarmowe (`nb`, `0`, `1`) oraz tryb symulacji `+` / edycji w wersjach mobilnej i komputerowej.
-- **Frekwencja, dziennik odchyleń i e-Usprawiedliwienia**: Dzisiejsze obecności (`OB`) oddzielone od dziennika odchyleń (`nb`, `usp`, `sp`, `sL`, `zw`), progi ostrzegawcze (`50%` / `75%`) oraz wysyłanie i śledzenie e-usprawiedliwień z konta rodzica.
-- **Wiadomości i Ogłoszenia**: Czysta skrzynka odbiorcza i wysłane, wygodne wyszukiwanie nauczycieli, pobieranie załączników oraz ogłoszenia szkolne.
+- **Frekwencja, dziennik odchyleń i e-Usprawiedliwienia**: Dzisiejsze obecności (`OB`) oddzielone od dziennika odchyleń (`nb`, `usp`, `sp`, `sL`, `zw`), progi ostrzegawcze (`50%` / `75%` dla przedmiotów zawodowych) oraz wysyłanie i śledzenie e-usprawiedliwień z konta rodzica.
+- **Wiadomości i Ogłoszenia**: Czysta skrzynka odbiorcza i wysłane (ze statusem odczytu z Librusa), dwukierunkowe usuwanie wiadomości z potwierdzeniem, zwijana historia wątku odpowiedzi, wyszukiwanie nauczycieli, pobieranie załączników oraz ogłoszenia szkolne.
 - **Rozszerzalne tłumaczenia i języki (`LANGUAGE_REGISTRY`)**: Błyskawiczne przełączanie interfejsu (`PL / EN` z gotową architekturą pod kolejne języki) oraz tłumaczenie w locie przez Google Translate dynamicznych treści z Librusa (przedmioty, tematy lekcji, opisy sprawdzianów i zadań, komentarze ocen, wiadomości i ogłoszenia) bez modyfikowania nazwisk, sal, dat i plików.
 
 ### Personalizacja i ustawienia
 
 Dopasuj motyw, układ ekranu i funkcje bezpośrednio w **Ustawieniach** (na telefonie i komputerze):
-- **Motywy i wygląd**: Tryb jasny, ciemny lub systemowy, pełne nazwy przedmiotów, pasek dzisiejszej obecności na telefonie, widoczność zadań domowych, powiadomienie o szczęśliwym numerku oraz **Symulator ocen (Co jeśli?)**.
-- **Tryby nawigacji mobilnej i ekran główny**: Korzystaj z konfigurowalnych **Widżetów** (zmiana kolejności oraz ukrywanie kart: **Oceny**, **Plan lekcji**, **Sprawdziany i terminy**, **Wiadomości**, **Frekwencja**) albo z natywnego **Dolnego paska nawigacji**.
+- **Motywy i wygląd**: Tryb jasny, ciemny lub systemowy, pełne nazwy przedmiotów, pasek dzisiejszej obecności na telefonie, widoczność zadań domowych, nieobecności nauczycieli (Beta), powiadomienie o szczęśliwym numerku, przedmioty zawodowe (próg 75%) oraz **Symulator ocen (Co jeśli?)**.
+- **Tryby nawigacji mobilnej i ekran główny**: Przełączaj między domyślnym **Dolnym paskiem nawigacji** a konfigurowalnymi **Widżetami** (zmiana kolejności oraz ukrywanie kart: **Oceny**, **Plan lekcji**, **Sprawdziany i terminy**, **Wiadomości**, **Frekwencja**).
 - **Wiele kont i diagnostyka**: Dodawaj i przełączaj konta Ucznia oraz Rodzica, opcjonalnie odblokuj e-usprawiedliwienia dla konta ucznia i sprawdzaj czasy odpowiedzi w podglądzie **Czas zapytań**.
 
 ---

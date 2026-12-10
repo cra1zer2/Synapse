@@ -1,9 +1,10 @@
 'use client'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
-import { ArrowDown, SquarePen } from 'lucide-react'
+import { ArrowDown, CloudOff, SquarePen, WifiOff } from 'lucide-react'
 import type { SmartTimetableResult } from '@/models/timetable.model'
 import { cn } from '@/utils/cn.util'
 import { getDictionary } from '@/config/dictionary.config'
+import { collectAvailableSubjects } from '@/utils/text.util'
 import { isStudentUsername } from '@/utils/account.util'
 import { useAppSettings } from '@/hooks/settings.hook'
 import { useAccountSession } from '@/hooks/account.hook'
@@ -18,6 +19,7 @@ import { AuthView } from '@/features/auth/auth-view'
 import { DashboardHeader } from '@/features/dashboard/dashboard-header'
 import { LuckyNumberBanner } from '@/features/dashboard/lucky-number-banner'
 import { BottomNavBar, PrimaryTabId, PRIMARY_TAB_ORDER } from '@/features/dashboard/bottom-nav-bar'
+import { WhatsNewModal, WHATS_NEW_STORAGE_KEY, WHATS_NEW_VERSION } from '@/features/dashboard/whats-new-modal'
 import { renderDashboardWidget, DashboardWidgetRenderContext } from '@/features/dashboard/widget-registry'
 import { ScheduleFeature, useScheduleFeature } from '@/features/schedule/schedule-feature'
 import { GradesFeature, GradesSimToggleButton, useGradesFeature } from '@/features/grades/grades-feature'
@@ -86,6 +88,7 @@ export default function Home() {
 
   const [activeSubview, setActiveSubview] = useState<DashboardSubview>(null)
   const [showSettings, setShowSettings] = useState(false)
+  const [showWhatsNew, setShowWhatsNew] = useState(false)
   const [hasScheduleSheet, setHasScheduleSheet] = useState(false)
   const [hasGradesSheet, setHasGradesSheet] = useState(false)
   const [hasAttendanceOverlay, setHasAttendanceOverlay] = useState(false)
@@ -137,6 +140,16 @@ export default function Home() {
   const effectiveTodayTimetableData = useMemo(
     () => filterTeacherAbsencesData(timetable.todayTimetableData, showTeacherAbsences),
     [timetable.todayTimetableData, showTeacherAbsences]
+  )
+  const availableSubjects = useMemo(
+    () =>
+      collectAvailableSubjects({
+        attendanceSubjects: timetable.attendanceData?.subjects,
+        gradeSubjects: timetable.gradesData?.subjects,
+        scheduleDays: timetable.timetableData?.schedule,
+        vocationalSubjects
+      }),
+    [timetable.attendanceData?.subjects, timetable.gradesData?.subjects, timetable.timetableData?.schedule, vocationalSubjects]
   )
 
   const { badges: sectionBadges } = useSectionBadges({
@@ -235,8 +248,38 @@ export default function Home() {
     return () => window.removeEventListener('popstate', handleDeepLinking)
   }, [navMode, scheduleCtrl.setScheduleSubTab])
 
+  useEffect(() => {
+    if (!timetable.syncIssue || timetable.isUpdating || isPullRefreshing) return
+    const timer = setTimeout(() => {
+      timetable.dismissSyncIssue()
+    }, 7000)
+    return () => clearTimeout(timer)
+  }, [timetable.syncIssue, timetable.isUpdating, isPullRefreshing, timetable.dismissSyncIssue])
+
+  useEffect(() => {
+    if (!mounted || !account.isConfigured || isDesktop || typeof window === 'undefined') return
+    // Guard with matchMedia directly because `isDesktop` starts false before its effect runs.
+    if (window.matchMedia('(min-width: 1024px)').matches) return
+    try {
+      if (localStorage.getItem(WHATS_NEW_STORAGE_KEY) === WHATS_NEW_VERSION) return
+    } catch {
+      return
+    }
+    const timer = setTimeout(() => {
+      setShowWhatsNew(true)
+    }, 280)
+    return () => clearTimeout(timer)
+  }, [mounted, account.isConfigured, isDesktop])
+
+  const handleDismissWhatsNew = useCallback(() => {
+    setShowWhatsNew(false)
+    try {
+      localStorage.setItem(WHATS_NEW_STORAGE_KEY, WHATS_NEW_VERSION)
+    } catch {}
+  }, [])
+
   const isPanelOverlayActive = Boolean(activeSubview || showSettings || hasAttendanceOverlay || hasMessagesOverlay)
-  const isSheetOverlayActive = Boolean(hasScheduleSheet || hasGradesSheet)
+  const isSheetOverlayActive = Boolean(hasScheduleSheet || hasGradesSheet || showWhatsNew)
   useBodyScrollLock(!isDesktop && (isPanelOverlayActive || isSheetOverlayActive))
 
   const runRefresh = async (fromPull: boolean) => {
@@ -327,58 +370,41 @@ export default function Home() {
   }
 
   const handleSelectPrimaryTab = (tab: PrimaryTabId) => {
-    if (tab === activeTab) {
+    if (tab === activeTab && !exitingTab) {
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, left: 0, behavior: 'smooth' })
       }
       return
     }
-    const prevIdx = PRIMARY_TAB_ORDER.indexOf(activeTab)
-    const nextIdx = PRIMARY_TAB_ORDER.indexOf(tab)
-    const dir: 1 | -1 = nextIdx >= prevIdx ? 1 : -1
-    const currentScrollY = typeof window !== 'undefined' ? Math.max(0, Math.round(window.scrollY)) : 0
     if (tabExitTimerRef.current) clearTimeout(tabExitTimerRef.current)
     if (tabEnterTimerRef.current) clearTimeout(tabEnterTimerRef.current)
-    setTabDirection(dir)
-    setExitingTab(activeTab)
-    setExitingScrollY(currentScrollY)
-    setEnteringTab(tab)
-    setActiveTab(tab)
     setVisitedTabs((prev) => (prev.includes(tab) ? prev : [...prev, tab]))
+    setExitingTab(activeTab)
+    setEnteringTab(null)
     tabExitTimerRef.current = setTimeout(() => {
       setExitingTab(null)
-      setExitingScrollY(0)
-    }, 170)
-    tabEnterTimerRef.current = setTimeout(() => {
-      setEnteringTab(null)
-    }, 270)
-    if (tab !== 'messages') messagesCtrl.setIsComposeOpen(false)
-    if (tab !== 'grades') gradesCtrl.setIsSimSelecting(false)
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
-    }
+      setActiveTab(tab)
+      setEnteringTab(tab)
+      if (tab !== 'messages') messagesCtrl.setIsComposeOpen(false)
+      if (tab !== 'grades') gradesCtrl.setIsSimSelecting(false)
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+      }
+      tabEnterTimerRef.current = setTimeout(() => {
+        setEnteringTab(null)
+      }, 230)
+    }, 130)
   }
 
   const getTabContainerClass = (tabId: PrimaryTabId) => {
     if (tabId === activeTab) {
-      if (enteringTab === tabId) {
-        return 'relative w-full ' + (tabDirection >= 0 ? 'tab-enter-right' : 'tab-enter-left')
-      }
-      return 'relative w-full'
-    }
-    if (tabId === exitingTab) {
-      return (
-        'absolute left-4 right-4 pointer-events-none ' +
-        (tabDirection >= 0 ? 'tab-exit-left' : 'tab-exit-right')
-      )
+      if (exitingTab === tabId) return 'relative w-full ios-tab-fade-out pointer-events-none'
+      return enteringTab === tabId ? 'relative w-full ios-tab-reveal' : 'relative w-full'
     }
     return 'hidden'
   }
 
-  const getTabContainerStyle = (tabId: PrimaryTabId): React.CSSProperties | undefined => {
-    if (tabId === exitingTab) {
-      return { top: exitingScrollY > 0 ? -exitingScrollY : 0 }
-    }
+  const getTabContainerStyle = (_tabId: PrimaryTabId): React.CSSProperties | undefined => {
     return undefined
   }
 
@@ -420,7 +446,6 @@ export default function Home() {
         savedAccounts={account.savedAccounts}
         onSwitchAccount={(acc) => {
           account.handleSwitchAccount(acc)
-          setActiveDesktopSection('overview')
         }}
         onAddAccount={account.handleStartAddAccountVerification}
         onConfirmAddAccount={account.handleConfirmAddAccount}
@@ -467,6 +492,9 @@ export default function Home() {
         attendanceError={timetable.attendanceError}
         isUpdating={timetable.isUpdating}
         isLoadingWeek={timetable.isLoadingWeek}
+        isSyncSlow={timetable.isSyncSlow}
+        syncIssue={timetable.syncIssue}
+        onDismissSyncIssue={timetable.dismissSyncIssue}
         lastSyncedAt={timetable.lastSyncedAt}
         selectedDay={timetable.selectedDay}
         onSelectDay={timetable.setSelectedDay}
@@ -489,6 +517,7 @@ export default function Home() {
         onMarkMessageRead={messagesInbox.markMessageLocal}
         onDownloadAttachment={messagesInbox.handleDownloadAttachment}
         onSendMessage={messagesInbox.handleSendMessage}
+        onDeleteMessage={messagesInbox.handleDeleteMessage}
         badges={{
           schedule: sectionBadges.schedule,
           grades: sectionBadges.grades,
@@ -534,11 +563,34 @@ export default function Home() {
   }
 
   const visibleMobileIds = dashboardOrder.filter((id) => dashboardVisible[id])
-  const pullSlotHeight = isPullRefreshing
-    ? 36
+  const hasWarmContent = Boolean(
+    effectiveTimetableData || effectiveTodayTimetableData || timetable.gradesData || timetable.attendanceData
+  )
+  const showSyncSpinnerSlot =
+    isPullRefreshing || (hasWarmContent && timetable.isUpdating && timetable.isSyncSlow)
+  const showSlowSyncLabel =
+    timetable.isSyncSlow || (isPullRefreshing && Boolean(timetable.syncIssue))
+  const visibleSyncIssue =
+    !showSyncSpinnerSlot && !timetable.isUpdating && pullDistance === 0 && hasWarmContent
+      ? timetable.syncIssue
+      : null
+  const syncIssueText =
+    visibleSyncIssue?.kind === 'offline'
+      ? t.syncOfflineNotice
+      : visibleSyncIssue?.kind === 'network'
+        ? t.syncNetworkNotice
+        : visibleSyncIssue?.kind === 'librus-down'
+          ? t.syncUnreachableNotice
+          : null
+  const pullSlotHeight = showSyncSpinnerSlot
+    ? showSlowSyncLabel
+      ? 40
+      : 36
     : pullDistance > 0
       ? Math.min(48, Math.round(pullDistance * 0.65))
-      : 0
+      : visibleSyncIssue
+        ? 40
+        : 0
   const isPullSlotVisible = pullSlotHeight > 0
   const activeTabTitle =
     navMode === 'tabs'
@@ -626,9 +678,19 @@ export default function Home() {
             }}
             className="flex items-center justify-center gap-2 overflow-hidden select-none shrink-0"
           >
-            {isPullRefreshing ? (
-              <UiSpinner size="small" className="text-[var(--ios-blue)]" />
-            ) : (
+            {showSyncSpinnerSlot ? (
+              <div className="flex items-center justify-center gap-2 px-2 max-w-full" role="status" aria-live="polite">
+                <UiSpinner size="small" className="text-[var(--ios-blue)] shrink-0" />
+                {showSlowSyncLabel && (
+                  <span
+                    key="sync-slow-hint"
+                    className="text-[12px] font-medium text-[var(--ios-secondary)] leading-tight truncate ios-reveal"
+                  >
+                    {t.syncSlowHint}
+                  </span>
+                )}
+              </div>
+            ) : pullDistance > 0 ? (
               <>
                 <ArrowDown
                   className={
@@ -641,7 +703,23 @@ export default function Home() {
                   {pullDistance >= 54 ? t.releaseToRefreshHint : t.pullToRefreshHint}
                 </span>
               </>
-            )}
+            ) : visibleSyncIssue && syncIssueText ? (
+              <button
+                key={`sync-issue-${visibleSyncIssue.seq}`}
+                type="button"
+                onClick={timetable.dismissSyncIssue}
+                role="status"
+                aria-live="polite"
+                className="inline-flex items-center justify-center gap-1.5 max-w-full px-3 py-1.5 rounded-full bg-[var(--ios-orange-subtle)] text-[var(--ios-orange)] ios-tile text-[12px] font-medium leading-tight ios-reveal active:scale-[0.98] transition-transform cursor-pointer"
+              >
+                {visibleSyncIssue.kind === 'librus-down' ? (
+                  <CloudOff className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
+                ) : (
+                  <WifiOff className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
+                )}
+                <span className="truncate">{syncIssueText}</span>
+              </button>
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-3.5 w-full">
@@ -708,6 +786,7 @@ export default function Home() {
                       onRetry={handleManualRefresh}
                       timetableData={timetable.timetableData}
                       showFullSubjectNames={showFullSubjectNames}
+                      vocationalSubjects={vocationalSubjects}
                       isStudent={isStudentUser}
                       canSubmitExcuse={canSubmitExcuse}
                       lang={lang}
@@ -734,6 +813,11 @@ export default function Home() {
                       onMarkMessageRead={messagesInbox.markMessageLocal}
                       onDownloadAttachment={messagesInbox.handleDownloadAttachment}
                       onSendMessage={messagesInbox.handleSendMessage}
+                      onDeleteMessage={messagesInbox.handleDeleteMessage}
+                      activeUsername={account.username}
+                      activeProfileName={account.profile?.fullName}
+                      savedAccounts={account.savedAccounts}
+                      onSwitchAccount={account.handleSwitchAccount}
                       lang={lang}
                       t={t}
                     />
@@ -819,6 +903,7 @@ export default function Home() {
             onRetry={handleManualRefresh}
             timetableData={timetable.timetableData}
             showFullSubjectNames={showFullSubjectNames}
+            vocationalSubjects={vocationalSubjects}
             isStudent={isStudentUser}
             canSubmitExcuse={canSubmitExcuse}
             lang={lang}
@@ -847,6 +932,11 @@ export default function Home() {
             onMarkMessageRead={messagesInbox.markMessageLocal}
             onDownloadAttachment={messagesInbox.handleDownloadAttachment}
             onSendMessage={messagesInbox.handleSendMessage}
+            onDeleteMessage={messagesInbox.handleDeleteMessage}
+            activeUsername={account.username}
+            activeProfileName={account.profile?.fullName}
+            savedAccounts={account.savedAccounts}
+            onSwitchAccount={account.handleSwitchAccount}
             lang={lang}
             t={t}
           />
@@ -890,6 +980,9 @@ export default function Home() {
         onToggleShowHomeworks={settings.handleToggleShowHomeworks}
         showTeacherAbsences={showTeacherAbsences}
         onToggleShowTeacherAbsences={settings.handleToggleShowTeacherAbsences}
+        vocationalSubjects={vocationalSubjects}
+        availableSubjects={availableSubjects}
+        onToggleVocationalSubject={settings.handleToggleVocationalSubject}
         dashboardOrder={dashboardOrder}
         onChangeDashboardOrder={settings.handleChangeDashboardOrder}
         dashboardVisible={dashboardVisible}
@@ -905,6 +998,12 @@ export default function Home() {
           account.handleLogout()
         }}
         t={t}
+      />
+
+      <WhatsNewModal
+        isOpen={showWhatsNew && !isDesktop}
+        onClose={handleDismissWhatsNew}
+        lang={lang}
       />
     </div>
   )

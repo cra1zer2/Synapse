@@ -23,6 +23,7 @@ import {
   fetchReceiversOnly,
   fetchMessageContent,
   sendMessageToUser,
+  deleteMessageOnLibrus,
   downloadMessageAttachment
 } from '@/services/message.service'
 import { JustificationPayload } from '@/models/justification.model'
@@ -348,12 +349,29 @@ export async function downloadAttachmentAction(username: string, pass: string, f
   }
 }
 
+export async function deleteMessageAction(
+  username: string,
+  pass: string,
+  messageId: number | string,
+  folder: 'inbox' | 'sent' = 'inbox'
+) {
+  if (isDemoAccount(username)) {
+    return { success: true }
+  }
+  try {
+    return await deleteMessageOnLibrus(username, pass, messageId, folder)
+  } catch (error) {
+    return { success: false, error: String(error) }
+  }
+}
+
 export async function sendMessageAction(
   username: string,
   pass: string,
   receiverId: number | number[],
   title: string,
-  body: string
+  body: string,
+  replyContext?: { messageId: number | string; folder: 'inbox' | 'sent'; quotedText?: string }
 ) {
   if (isDemoAccount(username)) {
     return { success: true, message: 'Wiadomość demonstracyjna została wysłana' }
@@ -363,7 +381,7 @@ export async function sendMessageAction(
     if (ids.length === 0) {
       return { success: false, error: 'Brak odbiorców' }
     }
-    return await sendMessageToUser(username, pass, ids, title, body)
+    return await sendMessageToUser(username, pass, ids, title, body, replyContext)
   } catch (error) {
     return { success: false, error: String(error) }
   }

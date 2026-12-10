@@ -63,6 +63,7 @@ interface UiScreenProps {
   largeTitle?: boolean
   isReceded?: boolean
   trailing?: ReactNode
+  footer?: ReactNode
   children: ReactNode
   className?: string
   zIndex?: number
@@ -80,6 +81,7 @@ export function UiScreen({
   largeTitle = false,
   isReceded = false,
   trailing,
+  footer,
   children,
   className = '',
   zIndex,
@@ -392,23 +394,23 @@ export function UiScreen({
   }
 
   const headerContent = (
-    <div className="relative flex items-center justify-between w-full max-w-[480px] mx-auto h-[42px]">
-      <div className="z-10 flex items-center min-w-[68px] h-full">
-        {onClose && <UiBackButton label={backLabel} onClick={handleRequestClose} />}
+    <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 w-full max-w-[480px] mx-auto h-[42px]">
+      <div className="z-10 flex items-center justify-start min-w-0 h-full overflow-hidden">
+        {onClose && <UiBackButton label={backLabel} onClick={handleRequestClose} className="max-w-full" />}
       </div>
       <div
         className={
-          'absolute inset-0 flex items-center justify-center text-[17px] font-semibold text-[var(--ios-label)] tracking-[-0.4px] leading-snug px-[92px] text-center transition-opacity duration-200 pointer-events-none ' +
-          (largeTitle && !isScrolled ? 'opacity-0' : 'opacity-100')
+          'z-10 flex items-center justify-center min-w-0 max-w-[58vw] sm:max-w-[260px] text-[17px] font-semibold text-[var(--ios-label)] tracking-[-0.4px] leading-snug text-center transition-opacity duration-200 ' +
+          (largeTitle && !isScrolled ? 'opacity-0 pointer-events-none' : 'opacity-100')
         }
       >
         {titleView ? (
-          <div className="pointer-events-auto">{titleView}</div>
+          titleView
         ) : (
           <span className="truncate max-w-full leading-snug py-0.5">{title}</span>
         )}
       </div>
-      <div className="z-10 min-w-[68px] flex items-center justify-end h-full">{trailing}</div>
+      <div className="z-10 min-w-0 flex items-center justify-end h-full">{trailing}</div>
     </div>
   )
 
@@ -471,26 +473,27 @@ export function UiScreen({
         data-ios-subview-panel="true"
         data-ios-open={isOpen ? 'true' : 'false'}
         data-ios-z-index={String(resolvedZIndex)}
+        data-ios-has-footer={footer ? 'true' : undefined}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchEnd}
-        onScroll={handleScroll}
+        onScroll={footer ? undefined : handleScroll}
         style={{
           position: 'fixed',
           top: 0,
           left: 0,
           right: 0,
           bottom: 0,
-          height: '100lvh',
-          minHeight: 'calc(100dvh + env(safe-area-inset-bottom, 0px))',
+          height: footer ? undefined : '100lvh',
+          minHeight: footer ? undefined : 'calc(100dvh + env(safe-area-inset-bottom, 0px))',
           zIndex: resolvedZIndex,
           backgroundColor: 'var(--ios-bg)',
           willChange: 'transform',
           WebkitBackfaceVisibility: 'hidden',
           backfaceVisibility: 'hidden',
           touchAction: 'pan-y',
-          overflowY: 'auto',
+          overflowY: footer ? 'hidden' : 'auto',
           overscrollBehavior: 'contain',
           display: 'flex',
           flexDirection: 'column',
@@ -505,24 +508,57 @@ export function UiScreen({
         }}
         className={className}
       >
-        {mobileStickyHeader}
-        <div
-          className={
-            (contentClassName ??
-              'px-3.5 sm:px-4 pt-2 max-w-[480px] mx-auto w-full flex-1 pb-[max(calc(env(safe-area-inset-bottom,0px)+3rem),3.5rem)]') +
-            ' shrink-0' +
-            (isReceded ? ' pointer-events-none' : '')
-          }
-        >
-          {!hideHeader && largeTitle && (
-            <div className="pt-1 pb-2.5 select-none">
-              <h1 className="text-[30px] sm:text-[32px] font-bold text-[var(--ios-label)] tracking-[-0.4px] leading-tight">
-                {title}
-              </h1>
+        {footer ? (
+          <>
+            <div
+              onScroll={handleScroll}
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col"
+            >
+              {mobileStickyHeader}
+              <div
+                className={
+                  (contentClassName ??
+                    'px-3.5 sm:px-4 pt-2 max-w-[480px] mx-auto w-full flex-1 pb-6') +
+                  ' shrink-0' +
+                  (isReceded ? ' pointer-events-none' : '')
+                }
+              >
+                {!hideHeader && largeTitle && (
+                  <div className="pt-1 pb-2.5 select-none">
+                    <h1 className="text-[30px] sm:text-[32px] font-bold text-[var(--ios-label)] tracking-[-0.4px] leading-tight">
+                      {title}
+                    </h1>
+                  </div>
+                )}
+                {children}
+              </div>
             </div>
-          )}
-          {children}
-        </div>
+            <div className={'shrink-0 w-full z-20' + (isReceded ? ' pointer-events-none' : '')}>
+              {footer}
+            </div>
+          </>
+        ) : (
+          <>
+            {mobileStickyHeader}
+            <div
+              className={
+                (contentClassName ??
+                  'px-3.5 sm:px-4 pt-2 max-w-[480px] mx-auto w-full flex-1 pb-[max(calc(env(safe-area-inset-bottom,0px)+3rem),3.5rem)]') +
+                ' shrink-0' +
+                (isReceded ? ' pointer-events-none' : '')
+              }
+            >
+              {!hideHeader && largeTitle && (
+                <div className="pt-1 pb-2.5 select-none">
+                  <h1 className="text-[30px] sm:text-[32px] font-bold text-[var(--ios-label)] tracking-[-0.4px] leading-tight">
+                    {title}
+                  </h1>
+                </div>
+              )}
+              {children}
+            </div>
+          </>
+        )}
       </div>
     </>,
     document.body

@@ -1,7 +1,8 @@
 'use client'
 
 import React, { useState, useMemo, useRef, useEffect } from 'react'
-import { Archive, Calendar, ChevronLeft, ChevronRight, PanelLeft, Pencil, RefreshCw, Settings, SlidersHorizontal, SquarePen } from 'lucide-react'
+import { Archive, ArrowLeftRight, Calendar, ChevronLeft, ChevronRight, CloudOff, PanelLeft, Pencil, RefreshCw, Settings, SlidersHorizontal, SquarePen, WifiOff } from 'lucide-react'
+import type { SyncIssueState } from '@/hooks/timetable-sync.hook'
 import { SavedAccount, StudentProfile } from '@/models/account.model'
 import { SmartTimetableResult, LessonItem, TimetableEvent } from '@/models/timetable.model'
 import { GradesResult, GradeItem } from '@/models/grade.model'
@@ -27,6 +28,8 @@ import {
   getWeekdayHeaders
 } from '@/utils/date.util'
 import { cn } from '@/utils/cn.util'
+import { collectAvailableSubjects } from '@/utils/text.util'
+import { isStudentUsername } from '@/utils/account.util'
 import {
   MacPopupSelect,
   MacSegmentedControl,
@@ -98,6 +101,9 @@ interface DesktopWorkspaceProps {
   attendanceError: string | null
   isUpdating: boolean
   isLoadingWeek: boolean
+  isSyncSlow?: boolean
+  syncIssue?: SyncIssueState | null
+  onDismissSyncIssue?: () => void
   lastSyncedAt: number | null
   selectedDay: string
   onSelectDay: (day: string) => void
@@ -122,7 +128,13 @@ interface DesktopWorkspaceProps {
     attachments?: MessageAttachment[]
   ) => void
   onDownloadAttachment: (att: MessageAttachment) => Promise<boolean>
-  onSendMessage: (receiverId: number | number[], title: string, body: string) => Promise<boolean>
+  onSendMessage: (
+    receiverId: number | number[],
+    title: string,
+    body: string,
+    replyContext?: { messageId: number | string; folder: 'inbox' | 'sent'; quotedText?: string }
+  ) => Promise<boolean>
+  onDeleteMessage?: (msgId: number | string, folder: 'inbox' | 'sent') => Promise<boolean>
   badges: {
     schedule: number
     grades: number
@@ -185,6 +197,9 @@ export function DesktopWorkspace(props: DesktopWorkspaceProps) {
     attendanceError,
     isUpdating,
     isLoadingWeek,
+    isSyncSlow = false,
+    syncIssue = null,
+    onDismissSyncIssue,
     lastSyncedAt,
     selectedDay,
     onSelectDay,
@@ -202,6 +217,7 @@ export function DesktopWorkspace(props: DesktopWorkspaceProps) {
     onMarkMessageRead,
     onDownloadAttachment,
     onSendMessage,
+    onDeleteMessage,
     badges,
     attendanceCtrl,
     messagesCtrl,
@@ -221,24 +237,16 @@ export function DesktopWorkspace(props: DesktopWorkspaceProps) {
   const [gradesEditMode, setGradesEditMode] = useState(false)
   const [excuseMode, setExcuseMode] = useState<DesktopExcuseModeTab>('nb')
 
-  const availableSubjects = useMemo(() => {
-    const set = new Set<string>()
-    attendanceData?.subjects?.forEach((s) => {
-      if (s.subject?.trim()) set.add(s.subject.trim())
-    })
-    gradesData?.subjects?.forEach((s) => {
-      if (s.subject?.trim()) set.add(s.subject.trim())
-    })
-    timetableData?.schedule?.forEach((d) => {
-      d.lessons?.forEach((l) => {
-        if (l.subject?.trim()) set.add(l.subject.trim())
-      })
-    })
-    vocationalSubjects.forEach((s) => {
-      if (s.trim()) set.add(s.trim())
-    })
-    return Array.from(set).sort((a, b) => a.localeCompare(b))
-  }, [attendanceData?.subjects, gradesData?.subjects, timetableData?.schedule, vocationalSubjects])
+  const availableSubjects = useMemo(
+    () =>
+      collectAvailableSubjects({
+        attendanceSubjects: attendanceData?.subjects,
+        gradeSubjects: gradesData?.subjects,
+        scheduleDays: timetableData?.schedule,
+        vocationalSubjects
+      }),
+    [attendanceData?.subjects, gradesData?.subjects, timetableData?.schedule, vocationalSubjects]
+  )
 
   const liveWeekMeta = useMemo(() => computeLiveWeekDays(currentWeekPivot), [currentWeekPivot])
   const allowExcuse = canSubmitExcuse !== undefined ? canSubmitExcuse : !isStudent
@@ -475,13 +483,38 @@ export function DesktopWorkspace(props: DesktopWorkspaceProps) {
               <h1 className="text-[15px] font-semibold text-[var(--mac-label-1)] leading-[18px] truncate">
                 {windowTitle}
               </h1>
-              <span className="text-[11px] text-[var(--mac-label-2)] leading-[14px] tabular-nums truncate">
-                {isUpdating
-                  ? t.updatingStatus
-                  : formattedSyncTime
-                    ? t.lastSyncedAtLabel(formattedSyncTime)
-                    : t.syncedStatus}
-              </span>
+              {isUpdating && isSyncSlow ? (
+                <span className="text-[11px] font-medium text-[var(--mac-orange)] leading-[14px] truncate ios-reveal">
+                  {t.syncSlowHint}
+                </span>
+              ) : !isUpdating && syncIssue ? (
+                <button
+                  type="button"
+                  onClick={onDismissSyncIssue}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--mac-orange)] leading-[14px] truncate ios-reveal text-left cursor-pointer hover:opacity-80 transition-opacity"
+                >
+                  {syncIssue.kind === 'librus-down' ? (
+                    <CloudOff className="w-3 h-3 shrink-0" strokeWidth={2.2} />
+                  ) : (
+                    <WifiOff className="w-3 h-3 shrink-0" strokeWidth={2.2} />
+                  )}
+                  <span className="truncate">
+                    {syncIssue.kind === 'offline'
+                      ? t.syncOfflineNotice
+                      : syncIssue.kind === 'network'
+                        ? t.syncNetworkNotice
+                        : t.syncUnreachableNotice}
+                  </span>
+                </button>
+              ) : (
+                <span className="text-[11px] text-[var(--mac-label-2)] leading-[14px] tabular-nums truncate">
+                  {isUpdating
+                    ? t.updatingStatus
+                    : formattedSyncTime
+                      ? t.lastSyncedAtLabel(formattedSyncTime)
+                      : t.syncedStatus}
+                </span>
+              )}
             </div>
           </div>
 
@@ -529,10 +562,10 @@ export function DesktopWorkspace(props: DesktopWorkspaceProps) {
                     aria-label={t.dateLabel}
                     aria-expanded={calendarOpen}
                     className={cn(
-                      'h-[36px] w-[136px] justify-center rounded-full px-3 inline-flex items-center gap-1.5 text-[12px] font-medium tabular-nums cursor-pointer transition-all outline-none mac-focus-ring',
+                      'h-[36px] min-w-[148px] justify-center rounded-full px-3 inline-flex items-center gap-1.5 text-[12px] font-medium tabular-nums whitespace-nowrap cursor-pointer transition-all outline-none mac-focus-ring',
                       calendarOpen
-                        ? 'bg-[var(--mac-blue)] text-white shadow-[0_2px_10px_rgba(0,136,255,0.28)]'
-                        : 'mac-glass-pill text-[var(--mac-label-1)] hover:brightness-[0.98] dark:hover:brightness-110'
+                        ? 'bg-[var(--mac-blue)] text-white border border-transparent'
+                        : 'mac-glass-pill text-[var(--mac-label-1)] hover:brightness-[0.97] dark:hover:brightness-110'
                     )}
                   >
                     <Calendar
@@ -541,7 +574,7 @@ export function DesktopWorkspace(props: DesktopWorkspaceProps) {
                         calendarOpen ? 'text-white' : 'text-[var(--mac-label-2)]'
                       )}
                     />
-                    <span>
+                    <span className="whitespace-nowrap">
                       {timetableViewMode === 'day' && activeDaySlot
                         ? `${getDayAbbr(activeDaySlot.dayName, lang)}, ${activeDaySlot.dateDot.slice(0, 5)}`
                         : liveWeekMeta.rangeLabel}
@@ -549,7 +582,7 @@ export function DesktopWorkspace(props: DesktopWorkspaceProps) {
                     {isLoadingWeek && (
                       <span
                         className={cn(
-                          'w-1.5 h-1.5 rounded-full animate-pulse',
+                          'w-1.5 h-1.5 rounded-full animate-pulse shrink-0',
                           calendarOpen ? 'bg-white' : 'bg-[var(--mac-blue)]'
                         )}
                       />
@@ -622,7 +655,7 @@ export function DesktopWorkspace(props: DesktopWorkspaceProps) {
                               className={cn(
                                 'h-8 rounded-full text-[12px] font-medium flex items-center justify-center cursor-pointer tabular-nums transition-all',
                                 isSelectedCell
-                                  ? 'bg-[var(--mac-blue)] text-white font-bold shadow-[0_1px_4px_rgba(0,136,255,0.35)]'
+                                  ? 'bg-[var(--mac-blue)] text-white font-bold'
                                   : isInWeekCell
                                     ? 'bg-[var(--ios-blue-subtle)]/55 text-[var(--mac-label-1)] font-semibold hover:bg-[var(--ios-blue-subtle)]'
                                     : isWeekend
@@ -669,6 +702,17 @@ export function DesktopWorkspace(props: DesktopWorkspaceProps) {
                     active={gradesEditMode}
                     icon={<Pencil className="w-3.5 h-3.5" />}
                     label={pickText(lang, { pl: 'Symulator', en: 'What-If' })}
+                    title={
+                      gradesEditMode
+                        ? pickText(lang, {
+                            pl: 'Wyłącz symulator i wyczyść zmiany',
+                            en: 'Exit simulator and clear changes'
+                          })
+                        : pickText(lang, {
+                            pl: 'Włącz symulator ocen',
+                            en: 'Open grade simulator'
+                          })
+                    }
                     onClick={() => setGradesEditMode((e) => !e)}
                   />
                 )}
@@ -722,12 +766,82 @@ export function DesktopWorkspace(props: DesktopWorkspaceProps) {
               />
             )}
 
-            {(activeSection === 'inbox' || activeSection === 'sent') && (
-              <MacToolbarButton
-                icon={<SquarePen className="w-4 h-4 text-[var(--mac-blue)]" strokeWidth={2} />}
-                label={t.writeNewMessage}
-                onClick={() => messagesCtrl.setIsComposeOpen(true)}
-              />
+            {(activeSection === 'inbox' || activeSection === 'sent' || activeSection === 'notices') && (
+              <>
+                {savedAccounts.length > 1 && (
+                  savedAccounts.length === 2 ? (
+                    <div
+                      className="inline-flex items-center h-[36px] p-1 rounded-full mac-glass-pill shrink-0 gap-0.5"
+                      role="group"
+                      aria-label={pickText(lang, { pl: 'Przełącz konto poczty', en: 'Switch mailbox account' })}
+                    >
+                      {savedAccounts.map((acc) => {
+                        const accIsStudent = isStudentUsername(acc.username)
+                        const isActiveAcc = acc.username.trim().toLowerCase() === username.trim().toLowerCase()
+                        const roleText = accIsStudent
+                          ? pickText(lang, { pl: 'Uczeń', en: 'Student' })
+                          : pickText(lang, { pl: 'Rodzic', en: 'Parent' })
+                        const nameHint = acc.profile?.fullName && acc.profile.fullName !== 'Konto Librus'
+                          ? acc.profile.fullName
+                          : acc.username
+                        return (
+                          <button
+                            key={acc.username}
+                            type="button"
+                            title={`${roleText} · ${nameHint}`}
+                            onClick={() => {
+                              if (!isActiveAcc) onSwitchAccount(acc)
+                            }}
+                            className={cn(
+                              'h-[28px] px-3 rounded-full text-[12px] font-semibold transition-all duration-150 cursor-pointer flex items-center whitespace-nowrap',
+                              isActiveAcc
+                                ? accIsStudent
+                                  ? 'bg-[var(--mac-blue)] text-white'
+                                  : 'bg-[var(--mac-orange)] text-white'
+                                : 'text-[var(--mac-label-2)] hover:text-[var(--mac-label-1)] hover:bg-[var(--mac-fill-3)]'
+                            )}
+                          >
+                            <span>{roleText}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  ) : (
+                    <MacPopupSelect
+                      surface="toolbar"
+                      icon={<ArrowLeftRight className="w-3.5 h-3.5" strokeWidth={2.1} />}
+                      active={!isStudent}
+                      value={username}
+                      onChange={(e) => {
+                        const target = savedAccounts.find((a) => a.username === e.target.value)
+                        if (target) onSwitchAccount(target)
+                      }}
+                      aria-label={pickText(lang, { pl: 'Konto poczty', en: 'Mailbox account' })}
+                    >
+                      {savedAccounts.map((acc) => {
+                        const roleText = isStudentUsername(acc.username)
+                          ? pickText(lang, { pl: 'Uczeń', en: 'Student' })
+                          : pickText(lang, { pl: 'Rodzic', en: 'Parent' })
+                        const nameHint = acc.profile?.fullName && acc.profile.fullName !== 'Konto Librus'
+                          ? acc.profile.fullName
+                          : acc.username
+                        return (
+                          <option key={acc.username} value={acc.username}>
+                            {`${roleText}: ${nameHint}`}
+                          </option>
+                        )
+                      })}
+                    </MacPopupSelect>
+                  )
+                )}
+                {(activeSection === 'inbox' || activeSection === 'sent') && (
+                  <MacToolbarButton
+                    icon={<SquarePen className="w-4 h-4" strokeWidth={1.9} />}
+                    label={t.writeNewMessage}
+                    onClick={() => messagesCtrl.setIsComposeOpen(true)}
+                  />
+                )}
+              </>
             )}
 
             <MacToolbarButton
@@ -907,6 +1021,11 @@ export function DesktopWorkspace(props: DesktopWorkspaceProps) {
               onMarkMessageRead={onMarkMessageRead}
               onDownloadAttachment={onDownloadAttachment}
               onSendMessage={onSendMessage}
+              onDeleteMessage={onDeleteMessage}
+              activeUsername={username}
+              activeProfileName={profile?.fullName}
+              savedAccounts={savedAccounts}
+              onSwitchAccount={onSwitchAccount}
               lang={lang}
               t={t}
               initialMessage={mailSelection}

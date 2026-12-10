@@ -24,6 +24,7 @@ import { cn } from '@/utils/cn.util'
 interface AttendanceViewProps {
   attendanceData: AttendanceResult
   showFullSubjectNames?: boolean
+  vocationalSubjects?: string[]
   isStudent?: boolean
   canSubmitExcuse?: boolean
   onSelectSubject: (sub: SubjectAttendance) => void
@@ -37,6 +38,7 @@ interface AttendanceViewProps {
 export function AttendanceView({
   attendanceData,
   showFullSubjectNames = false,
+  vocationalSubjects = [],
   isStudent = false,
   canSubmitExcuse,
   onSelectSubject,
@@ -67,6 +69,11 @@ export function AttendanceView({
       ? 'bg-[var(--ios-orange)]'
       : 'bg-[var(--ios-green)]'
 
+  const vocationalSet = useMemo(
+    () => new Set(vocationalSubjects.map((s) => s.trim().toLowerCase()).filter(Boolean)),
+    [vocationalSubjects]
+  )
+
   const sortedSubjects = useMemo(() => {
     return [...attendanceData.subjects].sort((a, b) => {
       if (a.unexcusedCount > 0 && b.unexcusedCount === 0) return -1
@@ -77,6 +84,67 @@ export function AttendanceView({
       return a.subject.localeCompare(b.subject)
     })
   }, [attendanceData.subjects])
+
+  const { vocationalList, regularList } = useMemo(() => {
+    if (vocationalSet.size === 0) {
+      return { vocationalList: [] as SubjectAttendance[], regularList: sortedSubjects }
+    }
+    const voc: SubjectAttendance[] = []
+    const reg: SubjectAttendance[] = []
+    for (const sub of sortedSubjects) {
+      if (vocationalSet.has(sub.subject.trim().toLowerCase())) {
+        voc.push(sub)
+      } else {
+        reg.push(sub)
+      }
+    }
+    return { vocationalList: voc, regularList: reg }
+  }, [sortedSubjects, vocationalSet])
+
+  const renderSubjectCell = (sub: SubjectAttendance, isVocational: boolean) => {
+    const formattedTitle = formatSubjectName(sub.subject, showFullSubjectNames)
+    const activeUnexcusedCount = sub.absences.filter((a) => {
+      const aIso = a.date.includes('.') ? a.date.split('.').reverse().join('-') : a.date
+      return a.isUnexcused && !isLessonJustificationPending(pendingList, aIso, a.date, a.lessonNumber)
+    }).length
+
+    const isBelowThreshold = sub.percentage < (isVocational ? 75.0 : 50.0)
+
+    return (
+      <UiCell
+        key={sub.subject}
+        onClick={() => onSelectSubject(sub)}
+        chevron={true}
+        size="tall"
+        title={
+          <div className="flex items-center gap-1.5 min-w-0">
+            {activeUnexcusedCount > 0 && (
+              <span
+                className="text-[15px] font-bold text-[var(--ios-red)] leading-none shrink-0"
+                aria-label={`${activeUnexcusedCount} nb`}
+              >
+                !
+              </span>
+            )}
+            <span className="text-[15px] font-medium leading-snug tracking-[-0.2px] truncate text-[var(--ios-label)]">
+              {formattedTitle}
+            </span>
+          </div>
+        }
+        subtitle={t.missedLessonsCount(sub.absentLessons) + ' ' + t.ofScheduled(sub.totalLessons)}
+        trailing={
+          <span
+            className={cn(
+              'text-[16px] tabular-nums tracking-[-0.2px]',
+              isBelowThreshold ? 'text-[var(--ios-red)] font-semibold' : 'text-[var(--ios-label)] font-medium'
+            )}
+          >
+            {sub.percentage}%
+          </span>
+        }
+      />
+    )
+  }
 
   const nbCount = useMemo(() => {
     return attendanceData.unexcusedAbsences.filter((abs) => {
@@ -115,14 +183,14 @@ export function AttendanceView({
       </UiCard>
 
       {allowExcuse && (
-        <div className="flex flex-col gap-2.5 select-none">
-          <div className="grid grid-cols-2 gap-2.5">
+        <div className="flex flex-col gap-3 select-none">
+          <div className="grid grid-cols-2 gap-3">
             <UiCard
               onClick={onOpenManualExcuse}
-              className="p-3.5 flex flex-col justify-between min-h-[86px] hover:bg-[var(--ios-row-hover)]"
+              className="p-4 flex flex-col justify-between min-h-[92px] hover:bg-[var(--ios-row-hover)]"
             >
               <div className="flex items-center justify-between">
-                <span className="w-8 h-8 rounded-[10px] ios-element-pill text-[var(--ios-blue)] flex items-center justify-center">
+                <span className="w-8 h-8 rounded-[9px] bg-[var(--ios-element)] text-[var(--ios-blue)] flex items-center justify-center">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
                     <path d="m15 5 4 4" />
@@ -132,7 +200,7 @@ export function AttendanceView({
                   <polyline points="9 18 15 12 9 6" />
                 </svg>
               </div>
-              <div className="mt-2.5">
+              <div className="mt-3">
                 <h4 className="text-[15px] font-medium text-[var(--ios-label)] tracking-[-0.2px] leading-snug">
                   {pickText(lang, { pl: 'Ręczne', en: 'Manual' })}
                 </h4>
@@ -144,10 +212,10 @@ export function AttendanceView({
 
             <UiCard
               onClick={onOpenQuickNb}
-              className="p-3.5 flex flex-col justify-between min-h-[86px] hover:bg-[var(--ios-row-hover)]"
+              className="p-4 flex flex-col justify-between min-h-[92px] hover:bg-[var(--ios-row-hover)]"
             >
               <div className="flex items-center justify-between">
-                <span className="w-8 h-8 rounded-[10px] ios-element-pill text-[var(--ios-label)] flex items-center justify-center">
+                <span className="w-8 h-8 rounded-[9px] bg-[var(--ios-element)] text-[var(--ios-label)] flex items-center justify-center">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="12" cy="12" r="10" />
                     <polyline points="12 6 12 12 16 14" />
@@ -155,7 +223,7 @@ export function AttendanceView({
                 </span>
                 <span
                   className={cn(
-                    'text-[12px] font-semibold px-2 py-0.5 rounded-full ios-tile tabular-nums',
+                    'text-[12px] font-semibold px-2 py-0.5 rounded-full tabular-nums',
                     nbCount > 0
                       ? 'bg-[var(--ios-red-subtle)] text-[var(--ios-red)]'
                       : 'bg-[var(--ios-element)] text-[var(--ios-secondary)]'
@@ -164,7 +232,7 @@ export function AttendanceView({
                   {nbCount} nb
                 </span>
               </div>
-              <div className="mt-2.5">
+              <div className="mt-3">
                 <h4 className="text-[15px] font-medium text-[var(--ios-label)] tracking-[-0.2px] leading-snug">
                   {pickText(lang, { pl: 'Zaległe nb', en: 'Unexcused nb' })}
                 </h4>
@@ -206,64 +274,43 @@ export function AttendanceView({
         </div>
       )}
 
-      <UiListSection header={t.subjectsSection}>
-        {sortedSubjects.length > 0 ? (
-          sortedSubjects.map((sub) => {
-            const formattedTitle = formatSubjectName(sub.subject, showFullSubjectNames)
-            const activeUnexcusedCount = sub.absences.filter((a) => {
-              const aIso = a.date.includes('.') ? a.date.split('.').reverse().join('-') : a.date
-              return a.isUnexcused && !isLessonJustificationPending(pendingList, aIso, a.date, a.lessonNumber)
-            }).length
-            const spCount = sub.absences.filter((a) => a.type === 'sp').length
-
-            const isBelowHalf = sub.percentage < 50.0
-
-            return (
-              <UiCell
-                key={sub.subject}
-                onClick={() => onSelectSubject(sub)}
-                chevron={true}
-                size="tall"
-                title={
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-[15px] font-medium leading-snug tracking-[-0.2px] truncate text-[var(--ios-label)]">
-                      {formattedTitle}
-                    </span>
-                    {activeUnexcusedCount > 0 && (
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full ios-tile bg-[var(--ios-red-subtle)] text-[var(--ios-red)] shrink-0 tabular-nums">
-                        {activeUnexcusedCount} nb
-                      </span>
-                    )}
-                    {spCount > 0 && (
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full ios-tile bg-[var(--ios-orange-subtle)] text-[var(--ios-orange)] shrink-0 tabular-nums">
-                        {spCount} sp
-                      </span>
-                    )}
-                  </div>
-                }
-                subtitle={t.missedLessonsCount(sub.absentLessons) + ' ' + t.ofScheduled(sub.totalLessons)}
-                trailing={
-                  <span
-                    className={cn(
-                      'text-[16px] tabular-nums tracking-[-0.2px]',
-                      isBelowHalf ? 'text-[var(--ios-red)] font-semibold' : 'text-[var(--ios-label)] font-medium'
-                    )}
-                  >
-                    {sub.percentage}%
-                  </span>
-                }
-              />
-            )
-          })
+      {sortedSubjects.length > 0 ? (
+        vocationalList.length > 0 ? (
+          <>
+            <UiListSection
+              header={pickText(lang, {
+                pl: 'Przedmioty zawodowe (próg 75%)',
+                en: 'Vocational subjects (75% threshold)'
+              })}
+            >
+              {vocationalList.map((sub) => renderSubjectCell(sub, true))}
+            </UiListSection>
+            {regularList.length > 0 && (
+              <UiListSection
+                header={pickText(lang, {
+                  pl: 'Pozostałe przedmioty',
+                  en: 'Other subjects'
+                })}
+              >
+                {regularList.map((sub) => renderSubjectCell(sub, false))}
+              </UiListSection>
+            )}
+          </>
         ) : (
+          <UiListSection header={t.subjectsSection}>
+            {regularList.map((sub) => renderSubjectCell(sub, false))}
+          </UiListSection>
+        )
+      ) : (
+        <UiListSection header={t.subjectsSection}>
           <UiEmptyState
             compact
             iconTone="green"
             icon={<CheckCircle2 className="w-[20px] h-[20px]" strokeWidth={1.9} />}
             title={t.noAbsencesRecorded}
           />
-        )}
-      </UiListSection>
+        </UiListSection>
+      )}
     </div>
   )
 }

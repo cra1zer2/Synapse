@@ -411,10 +411,10 @@ export function UpcomingEventsScreen({
           type="button"
           onClick={() => setIsFilterOpen((prev) => !prev)}
           className={cn(
-            'h-[42px] px-3.5 sm:px-4 rounded-full flex items-center gap-1.5 shrink-0 transition-all duration-150 cursor-pointer select-none text-[13px] active:scale-95',
+            'h-[38px] px-3.5 rounded-full flex items-center gap-1.5 shrink-0 transition-all duration-150 cursor-pointer select-none text-[13px] active:scale-95',
             hasCustomFilter
               ? 'bg-[var(--ios-blue)] text-white shadow-[var(--ios-primary-pill-shadow)] font-semibold'
-              : 'ios-element-pill text-[var(--ios-secondary)] hover:text-[var(--ios-label)] font-medium'
+              : 'bg-[var(--ios-element)] shadow-[var(--ios-well-shadow)] text-[var(--ios-secondary)] hover:text-[var(--ios-label)] font-medium'
           )}
           aria-label={pickText(lang, { pl: 'Filtr', en: 'Filter' })}
         >

@@ -153,6 +153,10 @@ export interface AppDictionary {
   exportCalendarIcs: string
   pullToRefreshHint: string
   releaseToRefreshHint: string
+  syncSlowHint: string
+  syncOfflineNotice: string
+  syncNetworkNotice: string
+  syncUnreachableNotice: string
   lastSyncedAtLabel: (timeStr: string) => string
   closeLabel: string
   backLabel: string
@@ -249,6 +253,10 @@ const EN_DICTIONARY: AppDictionary = {
   exportCalendarIcs: 'Add to Calendar (.ics)',
   pullToRefreshHint: 'Pull to refresh',
   releaseToRefreshHint: 'Release to sync',
+  syncSlowHint: 'Librus is responding slowly…',
+  syncOfflineNotice: 'No internet connection',
+  syncNetworkNotice: 'No internet or connection error',
+  syncUnreachableNotice: "Librus isn't responding — try again later",
   lastSyncedAtLabel: (timeStr) => `Synced at ${timeStr}`,
   closeLabel: 'Close',
   backLabel: 'Back',
@@ -346,6 +354,10 @@ const PL_DICTIONARY: AppDictionary = {
   exportCalendarIcs: 'Dodaj do Kalendarza (.ics)',
   pullToRefreshHint: 'Pociągnij, aby odświeżyć',
   releaseToRefreshHint: 'Puść, aby zsynchronizować',
+  syncSlowHint: 'Librus odpowiada wolniej niż zwykle…',
+  syncOfflineNotice: 'Brak połączenia z internetem',
+  syncNetworkNotice: 'Brak internetu lub problem z połączeniem',
+  syncUnreachableNotice: 'Librus nie odpowiada — spróbuj później',
   lastSyncedAtLabel: (timeStr) => `Zsynchronizowano ${timeStr}`,
   closeLabel: 'Zamknij',
   backLabel: 'Wróć',

@@ -4,6 +4,7 @@
  * Reuses pooled native sessions with HTML parsing and clean retries on session expiry.
  */
 
+import * as cheerio from 'cheerio'
 import { MessageItem, MessageAttachment, AnnouncementItem, ReceiverItem, MessagesActionResult } from '@/models/message.model'
 import { getNativeLibrusSession, invalidateNativeSession, NativeLibrusSession } from '@/services/session.service'
 import { getAuthenticatedClient, invalidateClientSession } from '@/services/librus.service'
@@ -33,27 +34,36 @@ async function fetchHtmlWithRetry(
     cleanPass: string,
     url: string,
     referer?: string
-): Promise<{ session: NativeLibrusSession; html: string; ok: boolean }> {
+): Promise<{ session: NativeLibrusSession; html: string; ok: boolean; networkError?: boolean }> {
     const effectiveReferer = referer || getDefaultReferer(cleanUser)
     let session = await getNativeLibrusSession(cleanUser, cleanPass)
-    let res = await session.fetch(url, {
-        headers: {
-            'Referer': effectiveReferer,
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
-        }
-    })
-
-    let html = res.ok ? await res.text() : ''
-    if (!res.ok || res.status === 401 || isLoggedOutHtml(html)) {
-        invalidateNativeSession(cleanUser)
-        session = await getNativeLibrusSession(cleanUser, cleanPass)
+    let res: Response
+    try {
         res = await session.fetch(url, {
             headers: {
                 'Referer': effectiveReferer,
                 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
             }
         })
-        html = res.ok ? await res.text() : ''
+    } catch {
+        return { session, html: '', ok: false, networkError: true }
+    }
+
+    let html = res.ok ? await res.text() : ''
+    if (!res.ok || res.status === 401 || isLoggedOutHtml(html)) {
+        invalidateNativeSession(cleanUser)
+        try {
+            session = await getNativeLibrusSession(cleanUser, cleanPass)
+            res = await session.fetch(url, {
+                headers: {
+                    'Referer': effectiveReferer,
+                    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+                }
+            })
+            html = res.ok ? await res.text() : ''
+        } catch {
+            return { session, html: '', ok: false, networkError: true }
+        }
     }
 
     return { session, html, ok: res.ok && !isLoggedOutHtml(html) }
@@ -242,19 +252,19 @@ export async function fetchMessagesBundle(
                 cleanPass,
                 'https://synergia.librus.pl/wiadomosci/5',
                 defaultRef
-            ).catch(() => ({ session, html: '', ok: false })),
+            ).catch(() => ({ session, html: '', ok: false, networkError: true })),
             fetchHtmlWithRetry(
                 cleanUser,
                 cleanPass,
                 'https://synergia.librus.pl/ogloszenia',
                 defaultRef
-            ).catch(() => ({ session, html: '', ok: false })),
+            ).catch(() => ({ session, html: '', ok: false, networkError: true })),
             fetchHtmlWithRetry(
                 cleanUser,
                 cleanPass,
                 'https://synergia.librus.pl/wiadomosci/6',
                 defaultRef
-            ).catch(() => ({ session, html: '', ok: false }))
+            ).catch(() => ({ session, html: '', ok: false, networkError: true }))
         ])
 
         const initialFetchMs = Math.round(performance.now() - bundleStart)
@@ -304,6 +314,16 @@ export async function fetchMessagesBundle(
                 }
             }
             return resolveTranslateTarget(translate) ? await applyTranslatedMessagesBundle(bundleResult, translate) : bundleResult
+        }
+
+        if (inboxFetch.networkError && annFetch.networkError && sentFetch.networkError) {
+            return {
+                success: false,
+                messages: [],
+                announcements: [],
+                receivers: [],
+                error: 'Serwer Librus nie odpowiada'
+            }
         }
 
         try {
@@ -516,17 +536,159 @@ export async function downloadMessageAttachment(
     }
 }
 
+function extractRequestKey(html: string): string {
+    const m =
+        html.match(/name=["']requestkey["'][^>]*value=["']([^"']+)["']/i) ||
+        html.match(/value=["']([^"']+)["'][^>]*name=["']requestkey["']/i)
+    return m ? m[1] : ''
+}
+
+export async function deleteMessageOnLibrus(
+    username: string,
+    pass: string,
+    messageId: number | string,
+    folder: 'inbox' | 'sent' = 'inbox'
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        const cleanUser = String(username || '').trim()
+        const cleanPass = String(pass || '').trim()
+        const idStr = String(messageId || '').trim()
+        if (!cleanUser || !cleanPass || !idStr) {
+            return { success: false, error: 'Brak danych wiadomości' }
+        }
+        const folderNum = folder === 'sent' ? '6' : '5'
+        const session = await getNativeLibrusSession(cleanUser, cleanPass)
+
+        const listRes = await session.fetch(`https://synergia.librus.pl/wiadomosci/${folderNum}`, {
+            headers: {
+                'Referer': 'https://synergia.librus.pl/wiadomosci',
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+            }
+        })
+        const listHtml = listRes.ok ? await listRes.text() : ''
+        const requestKey = extractRequestKey(listHtml)
+
+        const body = new URLSearchParams()
+        body.append('wiadomosciLista[]', idStr)
+        body.append('folder', folderNum)
+        body.append('czyArchiwum', '0')
+
+        const headers: Record<string, string> = {
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Origin': 'https://synergia.librus.pl',
+            'Referer': 'https://synergia.librus.pl/wiadomosci',
+            'Accept': '*/*'
+        }
+        if (requestKey) {
+            headers['requestkey'] = requestKey
+        }
+
+        const delRes = await session.fetch('https://synergia.librus.pl/usun_wiadomosc', {
+            method: 'POST',
+            headers,
+            body: body.toString()
+        })
+        if (!delRes.ok) {
+            return { success: false, error: 'Nie udało się usunąć wiadomości' }
+        }
+
+        messageBodyCacheV2.delete(cleanUser + ':' + folderNum + ':' + idStr)
+        return { success: true }
+    } catch (error: any) {
+        return { success: false, error: String(error?.message || error) }
+    }
+}
+
 export async function sendMessageToUser(
     username: string,
     pass: string,
     receiverId: number | number[],
     title: string,
-    body: string
+    body: string,
+    replyContext?: { messageId: number | string; folder: 'inbox' | 'sent'; quotedText?: string }
 ): Promise<{ success: boolean; error?: string }> {
     try {
         const cleanUser = String(username || '').trim()
         const cleanPass = String(pass || '').trim()
         const session = await getNativeLibrusSession(cleanUser, cleanPass)
+
+        if (replyContext?.messageId) {
+            const folderNum = replyContext.folder === 'sent' ? '6' : '5'
+            const replyUrl = `https://synergia.librus.pl/wiadomosci/3/${folderNum}/${replyContext.messageId}`
+            const replyRef = `https://synergia.librus.pl/wiadomosci/1/${folderNum}/${replyContext.messageId}/f0`
+            const replyPageRes = await session.fetch(replyUrl, {
+                headers: {
+                    'Referer': replyRef,
+                    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+                }
+            })
+
+            if (replyPageRes.ok) {
+                const replyHtml = await replyPageRes.text()
+                const $ = cheerio.load(replyHtml)
+                const form = $('form#formWiadomosci')
+                if (form.length > 0) {
+                    const formParams = new URLSearchParams()
+                    const reqKey = String(form.find('input[name="requestkey"]').val() || '').trim()
+                    if (reqKey) formParams.append('requestkey', reqKey)
+
+                    const doKogo = String(form.find('input[name="DoKogo"]').val() || '').trim()
+                    const ids = Array.isArray(receiverId) ? receiverId : [receiverId]
+                    if (doKogo) {
+                        formParams.append('DoKogo', doKogo)
+                    } else if (ids.length === 1) {
+                        formParams.append('DoKogo', String(ids[0]))
+                    } else {
+                        ids.forEach((id, index) => formParams.append('DoKogo[' + index + ']', String(id)))
+                    }
+
+                    const hiddenNames = [
+                        'filtrUzytkownikow',
+                        'idPojemnika',
+                        'poprzednia',
+                        'Wid',
+                        'idWiadomosciOrg',
+                        'idOdpowiadajacego',
+                        'typ',
+                        'fileStorageIdentifier'
+                    ]
+                    hiddenNames.forEach((name) => {
+                        const val = form.find(`input[name="${name}"]`).val()
+                        if (val !== undefined) {
+                            formParams.append(name, String(val))
+                        }
+                    })
+
+                    const nativeQuoted = form.find('textarea[name="tresc"]').val()
+                    const nativeQuotedStr = typeof nativeQuoted === 'string' ? nativeQuoted : ''
+                    const fullBody = nativeQuotedStr
+                        ? `${body.trimEnd()}${nativeQuotedStr.startsWith('\n') ? nativeQuotedStr : '\n\n' + nativeQuotedStr}`
+                        : replyContext.quotedText
+                            ? `${body.trimEnd()}${replyContext.quotedText}`
+                            : body
+
+                    formParams.append('temat', title)
+                    formParams.append('tresc', fullBody)
+                    formParams.append('wyslij', 'Wyślij')
+
+                    const res = await session.fetch('https://synergia.librus.pl/wiadomosci', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'Origin': 'https://synergia.librus.pl',
+                            'Referer': replyUrl,
+                            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+                        },
+                        body: formParams.toString()
+                    })
+
+                    if (res.ok) {
+                        return { success: true }
+                    }
+                }
+            }
+        }
 
         await session.fetch('https://synergia.librus.pl/wiadomosci/2/5', {
             headers: {
@@ -544,8 +706,9 @@ export async function sendMessageToUser(
                 formParams.append('DoKogo[' + index + ']', String(id))
             })
         }
+        const finalBody = replyContext?.quotedText ? `${body.trimEnd()}${replyContext.quotedText}` : body
         formParams.append('temat', title)
-        formParams.append('tresc', body)
+        formParams.append('tresc', finalBody)
         formParams.append('poprzednia', '6')
         formParams.append('wyslij', 'Wyślij')
 

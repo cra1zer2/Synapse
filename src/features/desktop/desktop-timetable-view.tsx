@@ -424,29 +424,53 @@ export function DesktopTimetableView({
 
           <MacGroupBox noPadding>
             <div className="mac-divide-y text-[12px]">
-              <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+              {lesson.isSubstitution && lesson.originalSubject && (
+                <div className="px-3.5 py-2.5 flex items-start justify-between gap-2">
+                  <span className="text-[var(--mac-label-2)] shrink-0">
+                    {pickText(lang, { pl: 'Poprzednio', en: 'Originally' })}
+                  </span>
+                  <span className="font-medium text-[var(--mac-label-1)] text-right break-words">
+                    {lesson.originalSubject}
+                  </span>
+                </div>
+              )}
+              <div className="px-3.5 py-2.5 flex items-start justify-between gap-2">
                 <span className="text-[var(--mac-label-2)] flex items-center gap-1.5 shrink-0">
                   <User className="w-3.5 h-3.5" />
                   {t.teacherLabel}
                 </span>
-                <span className="font-medium text-[var(--mac-label-1)] text-right break-words">
-                  {lesson.teacher || t.notSpecified}
-                </span>
+                <div className="text-right min-w-0">
+                  <div className="font-medium text-[var(--mac-label-1)] break-words">
+                    {lesson.teacher || t.notSpecified}
+                  </div>
+                  {lesson.isSubstitution && lesson.originalTeacher && (
+                    <div className="text-[11px] text-[var(--mac-label-2)] mt-0.5">
+                      {pickText(lang, { pl: `za: ${lesson.originalTeacher}`, en: `replaces: ${lesson.originalTeacher}` })}
+                    </div>
+                  )}
+                </div>
               </div>
               {lesson.room && (
-                <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div className="px-3.5 py-2.5 flex items-start justify-between gap-2">
                   <span className="text-[var(--mac-label-2)] flex items-center gap-1.5 shrink-0">
                     <MapPin className="w-3.5 h-3.5" />
                     {t.roomLabel}
                   </span>
-                  <span
-                    className={cn(
-                      'font-semibold',
-                      lesson.isSubstitution ? 'text-[var(--mac-purple)]' : 'text-[var(--mac-label-1)]'
+                  <div className="text-right tabular-nums">
+                    <div
+                      className={cn(
+                        'font-semibold',
+                        lesson.isSubstitution ? 'text-[var(--mac-purple)]' : 'text-[var(--mac-label-1)]'
+                      )}
+                    >
+                      {lesson.room}
+                    </div>
+                    {lesson.isSubstitution && lesson.originalRoom && (
+                      <div className="text-[11px] text-[var(--mac-label-2)] mt-0.5">
+                        {pickText(lang, { pl: `zamiast sali ${lesson.originalRoom}`, en: `from room ${lesson.originalRoom}` })}
+                      </div>
                     )}
-                  >
-                    {lesson.room}
-                  </span>
+                  </div>
                 </div>
               )}
               {lesson.durationMinutes > 0 && (
@@ -532,18 +556,13 @@ export function DesktopTimetableView({
                     <div key={`${ev.id || eIdx}-${title}`} className="p-3.5 flex flex-col gap-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span
-                            className={cn(
-                              'px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase shrink-0',
-                              st.bgClass,
-                              st.textClass
-                            )}
-                          >
+                          <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', st.dotClass)} />
+                          <span className="text-[11px] font-medium text-[var(--mac-label-2)] shrink-0">
                             {badgeLabel}
                           </span>
                           {ev.lessonNumber !== undefined && (
-                            <span className="text-[11px] text-[var(--mac-label-2)] tabular-nums truncate">
-                              {t.lessonNumberLabel(ev.lessonNumber)}
+                            <span className="text-[11px] text-[var(--mac-label-3)] tabular-nums truncate">
+                              · {t.lessonNumberLabel(ev.lessonNumber)}
                             </span>
                           )}
                         </div>
@@ -654,10 +673,9 @@ export function DesktopTimetableView({
     return (
       <div className="flex flex-col gap-3.5">
         <MacGroupBox contentClassName="p-4 flex flex-col gap-1.5">
-          <div>
-            <span className={cn('px-2 py-0.5 rounded-[6px] text-[10px] font-semibold uppercase', st.bgClass, st.textClass)}>
-              {badgeLabel}
-            </span>
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--mac-label-2)]">
+            <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', st.dotClass)} />
+            <span>{badgeLabel}</span>
           </div>
           <h3 className="text-[17px] font-bold text-[var(--mac-label-1)] leading-snug">{title}</h3>
           <span className="text-[12px] text-[var(--mac-label-2)] tabular-nums">
@@ -673,28 +691,34 @@ export function DesktopTimetableView({
           </MacGroupBox>
         )}
 
-        <MacGroupBox noPadding>
-          <div className="mac-divide-y text-[12px]">
-            {ev.lessonNumber !== undefined && (
-              <div className="px-3.5 py-2.5 flex items-center justify-between">
-                <span className="text-[var(--mac-label-2)]">{pickText(lang, { pl: 'Lekcja', en: 'Period' })}</span>
-                <span className="font-medium text-[var(--mac-label-1)]">{t.lessonNumberLabel(ev.lessonNumber)}</span>
-              </div>
-            )}
-            {ev.time && (
-              <div className="px-3.5 py-2.5 flex items-center justify-between">
-                <span className="text-[var(--mac-label-2)]">{pickText(lang, { pl: 'Godziny', en: 'Time' })}</span>
-                <span className="font-medium text-[var(--mac-label-1)] tabular-nums">{ev.time}</span>
-              </div>
-            )}
-            {ev.teacher && (
-              <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
-                <span className="text-[var(--mac-label-2)] shrink-0">{t.teacherLabel}</span>
-                <span className="font-medium text-[var(--mac-label-1)] truncate text-right">{ev.teacher}</span>
-              </div>
-            )}
-          </div>
-        </MacGroupBox>
+        {(
+          (ev.lessonNumber !== undefined && ev.lessonNumber !== null) ||
+          Boolean(ev.time) ||
+          Boolean(ev.teacher)
+        ) && (
+          <MacGroupBox noPadding>
+            <div className="mac-divide-y text-[12px]">
+              {ev.lessonNumber !== undefined && ev.lessonNumber !== null && (
+                <div className="px-3.5 py-2.5 flex items-center justify-between">
+                  <span className="text-[var(--mac-label-2)]">{pickText(lang, { pl: 'Lekcja', en: 'Period' })}</span>
+                  <span className="font-medium text-[var(--mac-label-1)]">{t.lessonNumberLabel(ev.lessonNumber)}</span>
+                </div>
+              )}
+              {ev.time && (
+                <div className="px-3.5 py-2.5 flex items-center justify-between">
+                  <span className="text-[var(--mac-label-2)]">{pickText(lang, { pl: 'Godziny', en: 'Time' })}</span>
+                  <span className="font-medium text-[var(--mac-label-1)] tabular-nums">{ev.time}</span>
+                </div>
+              )}
+              {ev.teacher && (
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                  <span className="text-[var(--mac-label-2)] shrink-0">{t.teacherLabel}</span>
+                  <span className="font-medium text-[var(--mac-label-1)] truncate text-right">{ev.teacher}</span>
+                </div>
+              )}
+            </div>
+          </MacGroupBox>
+        )}
 
         {ev.isoDate && (
           <MacPushButton
@@ -863,21 +887,28 @@ export function DesktopTimetableView({
                         {events.map((ev, eIdx) => {
                           const st = getEventCategoryStyle(ev.category, ev.eventType)
                           const isSelectedEv = inspector?.kind === 'event' && inspector.event === ev
+                          const showPrefix = ev.category !== 'info'
+                          const fullTitle = getEventPrimaryTitle(ev, showFullSubjectNames, isEn)
                           return (
                             <button
                               key={eIdx}
                               type="button"
                               onClick={() => setInspector({ kind: 'event', event: ev })}
                               className={cn(
-                                'w-full px-2 py-1 rounded-[7px] text-left text-[11px] font-medium truncate cursor-pointer transition-all',
-                                st.bgClass,
-                                st.textClass,
-                                isSelectedEv && 'ring-2 ring-[var(--mac-blue)]'
+                                'w-full px-2 py-1 rounded-[7px] bg-[var(--mac-fill-3)] hover:bg-[var(--mac-fill-2)] text-left text-[11px] font-medium text-[var(--mac-label-1)] flex items-center gap-1.5 min-w-0 cursor-pointer transition-colors',
+                                isSelectedEv && 'ring-2 ring-[var(--mac-blue)] bg-[var(--mac-fill-2)]'
                               )}
-                              title={getEventPrimaryTitle(ev, showFullSubjectNames, isEn)}
+                              title={showPrefix ? `${resolveEventBadgeLabel(ev, isEn)}: ${fullTitle}` : fullTitle}
                             >
-                              {resolveEventBadgeLabel(ev, isEn)}:{' '}
-                              {getEventPrimaryTitle(ev, showFullSubjectNames, isEn)}
+                              <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', st.dotClass)} />
+                              <span className="truncate">
+                                {showPrefix && (
+                                  <span className="text-[var(--mac-label-2)]">
+                                    {resolveEventBadgeLabel(ev, isEn)} ·{' '}
+                                  </span>
+                                )}
+                                {fullTitle}
+                              </span>
                             </button>
                           )
                         })}
@@ -996,8 +1027,10 @@ export function DesktopTimetableView({
                                       ? 'bg-[var(--ios-blue-subtle)]/65 ring-2 ring-[var(--mac-blue)]'
                                       : isActive
                                         ? 'bg-[var(--ios-blue-subtle)]/45 ring-1 ring-[var(--mac-blue)]/60'
-                                        : 'hover:bg-[var(--mac-fill-4)]',
-                                    lesson.isCancelled && 'opacity-45'
+                                        : lesson.isCancelled
+                                          ? 'bg-[var(--ios-red-subtle)]/35 hover:bg-[var(--ios-red-subtle)]/55'
+                                          : 'hover:bg-[var(--mac-fill-4)]',
+                                    lesson.isCancelled && 'opacity-75'
                                   )}
                                 >
                                   <div className="flex items-start justify-between gap-1 min-w-0">
@@ -1027,7 +1060,11 @@ export function DesktopTimetableView({
                                     <span className="text-[11px] text-[var(--mac-label-2)] truncate flex-1">
                                       {lesson.teacher || t.notSpecified}
                                     </span>
-                                    {lesson.room && (
+                                    {lesson.isCancelled ? (
+                                      <span className="px-1.5 py-0.5 rounded-[6px] text-[10px] font-semibold shrink-0 leading-none bg-[var(--ios-red-subtle)] text-[var(--mac-red)]">
+                                        {pickText(lang, { pl: 'Odwołana', en: 'Cancelled' })}
+                                      </span>
+                                    ) : lesson.room ? (
                                       <span
                                         className={cn(
                                           'px-1.5 py-0.5 rounded-[6px] text-[10px] font-semibold shrink-0 tabular-nums leading-none',
@@ -1038,7 +1075,7 @@ export function DesktopTimetableView({
                                       >
                                         {lesson.room}
                                       </span>
-                                    )}
+                                    ) : null}
                                   </div>
                                 </button>
                               )
@@ -1066,7 +1103,7 @@ export function DesktopTimetableView({
                       className={cn(
                         'flex-1 min-w-0 py-2 px-2 rounded-[14px] text-center cursor-pointer transition-all border',
                         isSel
-                          ? 'bg-[var(--mac-blue)] text-white border-transparent shadow-[0_2px_8px_rgba(0,136,255,0.28)]'
+                          ? 'bg-[var(--mac-blue)] text-white border-transparent'
                           : 'bg-[var(--mac-group-bg)] text-[var(--mac-label-1)] border-[var(--mac-group-border)] shadow-[var(--mac-group-shadow)] hover:brightness-[0.98] dark:hover:brightness-110'
                       )}
                     >

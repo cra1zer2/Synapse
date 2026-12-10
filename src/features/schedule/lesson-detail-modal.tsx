@@ -69,6 +69,19 @@ export function LessonDetailModal({
       {activeData && (
         <div className="flex flex-col gap-3.5">
           <div className="px-1 flex flex-col gap-1">
+            {activeData.isSubstitution && (
+              <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--ios-secondary)]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--ios-purple)] shrink-0" />
+                <span>
+                  {activeData.originalSubject
+                    ? pickText(lang, {
+                        pl: `Zastępstwo · zamiast: ${activeData.originalSubject}`,
+                        en: `Substitution · instead of: ${activeData.originalSubject}`
+                      })
+                    : pickText(lang, { pl: 'Zastępstwo', en: 'Substitution' })}
+                </span>
+              </div>
+            )}
             <h3 className="text-[20px] font-semibold text-[var(--ios-label)] tracking-[-0.35px] leading-snug break-words">
               {activeData.subject}
             </h3>
@@ -105,22 +118,42 @@ export function LessonDetailModal({
           <div className="ios-well rounded-[20px] overflow-hidden divide-y divide-[var(--ios-separator)]">
             <div className="p-3 px-4 flex items-center justify-between gap-3 text-[14px]">
               <span className="text-[var(--ios-secondary)] shrink-0">{t.teacherLabel}</span>
-              <span className="text-[var(--ios-label)] font-medium text-right truncate">
-                {activeData.teacher || t.notSpecified}
-              </span>
+              <div className="text-right min-w-0">
+                <div className="text-[var(--ios-label)] font-medium break-words">
+                  {activeData.teacher || t.notSpecified}
+                </div>
+                {activeData.isSubstitution && activeData.originalTeacher && (
+                  <div className="text-[12px] text-[var(--ios-secondary)] mt-0.5 leading-snug">
+                    {pickText(lang, {
+                      pl: `za: ${activeData.originalTeacher}`,
+                      en: `replaces: ${activeData.originalTeacher}`
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
 
             {activeData.room && (
-              <div className="p-3 px-4 flex items-center justify-between text-[14px]">
-                <span className="text-[var(--ios-secondary)]">{t.roomLabel}</span>
-                <span
-                  className={cn(
-                    'font-semibold',
-                    activeData.isSubstitution ? 'text-[var(--ios-purple)]' : 'text-[var(--ios-label)]'
+              <div className="p-3 px-4 flex items-center justify-between gap-3 text-[14px]">
+                <span className="text-[var(--ios-secondary)] shrink-0">{t.roomLabel}</span>
+                <div className="text-right tabular-nums">
+                  <div
+                    className={cn(
+                      'font-semibold',
+                      activeData.isSubstitution ? 'text-[var(--ios-purple)]' : 'text-[var(--ios-label)]'
+                    )}
+                  >
+                    {activeData.room}
+                  </div>
+                  {activeData.isSubstitution && activeData.originalRoom && (
+                    <div className="text-[12px] text-[var(--ios-secondary)] mt-0.5 leading-snug">
+                      {pickText(lang, {
+                        pl: `zamiast sali ${activeData.originalRoom}`,
+                        en: `from room ${activeData.originalRoom}`
+                      })}
+                    </div>
                   )}
-                >
-                  {activeData.room}
-                </span>
+                </div>
               </div>
             )}
 

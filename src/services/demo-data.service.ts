@@ -448,6 +448,9 @@ export function getDemoSmartTimetable(targetDateIso?: string, translate: boolean
             isShortened: false,
             isCancelled: false,
             isSubstitution: true,
+            originalSubject: s('Godzina wychowawcza', 'Homeroom'),
+            originalTeacher: 'dr Jan Nowak',
+            originalRoom: '204',
             flag: s('Zastępstwo', 'Substitution'),
             teacherAbsent: false,
             topic: s('Zastępstwo za Godzinę wychowawczą: Struktury grafowe w Pythonie', 'Substitution for Homeroom: Graph structures in Python')
@@ -535,6 +538,9 @@ export function getDemoSmartTimetable(targetDateIso?: string, translate: boolean
             isShortened: false,
             isCancelled: false,
             isSubstitution: true,
+            originalSubject: s('Godzina wychowawcza', 'Homeroom'),
+            originalTeacher: 'dr Jan Nowak',
+            originalRoom: '204',
             flag: s('Zastępstwo', 'Substitution'),
             teacherAbsent: false,
             topic: s('Zastępstwo za Matematykę: Rozwiązywanie arkuszy maturalnych', 'Substitution for Math: Solving physics past papers')
@@ -1139,8 +1145,8 @@ export function getDemoAttendance(translate: boolean = false): AttendanceResult 
                 {
                     id: 117,
                     date: d12.dotDate,
-                    lessonNumber: 2,
-                    time: '08:55 - 09:40',
+                    lessonNumber: 0,
+                    time: '07:10 - 07:55',
                     subject: s('Biologia', 'Biology'),
                     teacher: 'mgr Ewa Wójcik',
                     type: 'u',
@@ -1161,8 +1167,8 @@ export function getDemoAttendance(translate: boolean = false): AttendanceResult 
                 {
                     id: 118,
                     date: d6.dotDate,
-                    lessonNumber: 5,
-                    time: '11:45 - 12:30',
+                    lessonNumber: 9,
+                    time: '15:30 - 16:15',
                     subject: s('Geografia', 'Geography'),
                     teacher: 'mgr Paweł Szymański',
                     type: 'u',

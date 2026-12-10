@@ -13,6 +13,7 @@ import {
     getReceiversAction,
     readMessageAction,
     sendMessageAction,
+    deleteMessageAction,
     downloadAttachmentAction
 } from '@/app/actions'
 import { addRequestLog } from '@/utils/request-logger.util'
@@ -44,6 +45,17 @@ export function useMessagesInbox({
             isCancelledCheck?: () => boolean
         ) => {
             if (!username || !password) return
+
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                setMessagesError(
+                    pickText(lang, {
+                        pl: 'Brak połączenia z internetem',
+                        en: 'No internet connection'
+                    })
+                )
+                setIsLoadingMessages(false)
+                return
+            }
 
             setIsLoadingMessages(true)
             setMessagesError(null)
@@ -202,7 +214,7 @@ export function useMessagesInbox({
                     Number(m.id) === idNum
                         ? {
                               ...m,
-                              isRead: true,
+                              ...(folder === 'inbox' ? { isRead: true } : {}),
                               ...(content !== undefined ? { content } : {}),
                               ...(attachments !== undefined ? { attachments } : {})
                           }
@@ -298,10 +310,62 @@ export function useMessagesInbox({
         }
     }
 
-    const handleSendMessage = async (receiverId: number | number[], title: string, body: string): Promise<boolean> => {
-        const res = await sendMessageAction(username, password, receiverId, title, body)
+    const handleSendMessage = async (
+        receiverId: number | number[],
+        title: string,
+        body: string,
+        replyContext?: { messageId: number | string; folder: 'inbox' | 'sent'; quotedText?: string }
+    ): Promise<boolean> => {
+        const res = await sendMessageAction(username, password, receiverId, title, body, replyContext)
         return Boolean(res.success)
     }
+
+    const handleDeleteMessage = useCallback(
+        async (msgId: number | string, folder: 'inbox' | 'sent'): Promise<boolean> => {
+            if (!username || !password) return false
+            const res = await deleteMessageAction(username, password, msgId, folder)
+            if (!res.success) return false
+
+            const idNum = Number(msgId)
+            const filterOut = (prev: MessageItem[]) => prev.filter((m) => Number(m.id) !== idNum)
+
+            if (folder === 'inbox') {
+                setMessages((prev) => {
+                    const updated = filterOut(prev)
+                    if (typeof window !== 'undefined') {
+                        const cacheKey = `synapse_msg_${username}`
+                        const cached = localStorage.getItem(cacheKey)
+                        if (cached) {
+                            try {
+                                const parsed = JSON.parse(cached)
+                                parsed.messages = updated
+                                localStorage.setItem(cacheKey, JSON.stringify(parsed))
+                            } catch {}
+                        }
+                    }
+                    return updated
+                })
+            } else {
+                setSentMessages((prev) => {
+                    const updated = filterOut(prev)
+                    if (typeof window !== 'undefined') {
+                        const cacheKey = `synapse_msg_${username}`
+                        const cached = localStorage.getItem(cacheKey)
+                        if (cached) {
+                            try {
+                                const parsed = JSON.parse(cached)
+                                parsed.sentMessages = updated
+                                localStorage.setItem(cacheKey, JSON.stringify(parsed))
+                            } catch {}
+                        }
+                    }
+                    return updated
+                })
+            }
+            return true
+        },
+        [username, password]
+    )
 
     const reloadMessages = useCallback(() => syncBundle('Refresh'), [syncBundle])
 
@@ -319,6 +383,7 @@ export function useMessagesInbox({
         markMessageLocal,
         handleDownloadAttachment,
         handleSendMessage,
+        handleDeleteMessage,
         reloadMessages
     }
 }

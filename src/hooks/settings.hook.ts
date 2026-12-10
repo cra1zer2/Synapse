@@ -41,7 +41,7 @@ export function useAppSettings() {
   const [mounted, setMounted] = useState(false)
   const [lang, setLang] = useState<AppLanguage>('pl')
   const [theme, setTheme] = useState<AppTheme>('system')
-  const [navMode, setNavMode] = useState<NavMode>('widgets')
+  const [navMode, setNavMode] = useState<NavMode>('tabs')
   const [showFullSubjectNames, setShowFullSubjectNames] = useState(false)
   const [allowStudentJustifications, setAllowStudentJustifications] = useState(false)
   const [enableGradeSimulator, setEnableGradeSimulator] = useState(true)
@@ -80,7 +80,7 @@ export function useAppSettings() {
     const rawTheme = localStorage.getItem('synapse_theme')
     const savedTheme: AppTheme =
       rawTheme === 'dark' || rawTheme === 'light' || rawTheme === 'system' ? rawTheme : 'system'
-    const savedNavMode: NavMode = localStorage.getItem('synapse_nav_mode') === 'tabs' ? 'tabs' : 'widgets'
+    const savedNavMode: NavMode = localStorage.getItem('synapse_nav_mode') === 'widgets' ? 'widgets' : 'tabs'
     const savedFull = localStorage.getItem('synapse_full_names') === 'true'
     const savedStudentJust = localStorage.getItem('synapse_allow_student_justifications') === 'true'
     const rawSim = localStorage.getItem('synapse_grade_simulator')

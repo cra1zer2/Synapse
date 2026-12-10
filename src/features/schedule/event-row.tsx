@@ -66,36 +66,16 @@ export function EventRow({ event, showFullSubjectNames, lang, onSelect }: EventR
       </div>
 
       <div className="min-w-0 flex-1 flex flex-col">
-        <div className="flex items-start justify-between gap-2.5">
-          <span className="text-[15px] font-semibold text-[var(--ios-label)] tracking-[-0.2px] leading-snug min-w-0 flex-1">
-            {primaryTitle}
-          </span>
-
-          {!isLongBadge && (
-            <span
-              className={cn(
-                'text-[11px] font-semibold px-2.5 py-0.5 rounded-full ios-tile shrink-0 max-w-[46%] truncate leading-tight mt-0.5',
-                badgeStyle.bgClass,
-                badgeStyle.textClass
-              )}
-              title={badgeLabel}
-            >
-              {badgeLabel}
-            </span>
-          )}
-        </div>
-
-        {isLongBadge && (
-          <span
-            className={cn(
-              'self-start max-w-full text-[11px] font-semibold px-2.5 py-0.5 rounded-[10px] ios-tile leading-snug mt-1',
-              badgeStyle.bgClass,
-              badgeStyle.textClass
-            )}
-          >
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--ios-secondary)] leading-tight">
+          <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', badgeStyle.dotClass)} />
+          <span className="truncate" title={badgeLabel}>
             {badgeLabel}
           </span>
-        )}
+        </div>
+
+        <span className="text-[15px] font-semibold text-[var(--ios-label)] tracking-[-0.2px] leading-snug mt-0.5">
+          {primaryTitle}
+        </span>
 
         {secondaryText && (
           <p className="text-[13px] font-normal text-[var(--ios-secondary)] line-clamp-2 mt-0.5 leading-snug">

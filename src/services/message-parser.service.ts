@@ -184,12 +184,16 @@ export function parseSentMessagesHtml(html: string): MessageItem[] {
         const sender = $(children[2]).text().replace(/\s+/g, ' ').trim()
         const subject = $(children[3]).text().replace(/\s+/g, ' ').trim()
         const date = $(children[4]).text().replace(/\s+/g, ' ').trim()
-        const readStatusText = $(children[5]).text().replace(/\s+/g, ' ').trim().toLowerCase()
+        // WHY: Librus /wiadomosci/6 omits the closing </td> after TAK/NIE (`<td class="small center" >TAK<td class="micro center">`),
+        // so fall back to regex matching on row HTML if cheerio merges or shifts cells.
+        const rawReadCell = $(children[5]).text().replace(/\s+/g, ' ').trim()
+        const fallbackReadMatch = ($(row).html() || '').match(/<td[^>]*class="[^"]*small[^"]*center[^"]*"[^>]*>\s*(TAK|NIE)/i)
+        const readStatusText = (rawReadCell || (fallbackReadMatch ? fallbackReadMatch[1] : '')).toLowerCase()
 
         if (!id && !subject) return
         if (sender.includes('Adresat') || subject.includes('Temat') || date.includes('Wysłano')) return
 
-        const isRead = readStatusText.includes('tak')
+        const isRead = /\btak\b/i.test(readStatusText)
         const hasAttachments = $(children[1]).find('img').length > 0
 
         messages.push({

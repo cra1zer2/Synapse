@@ -14,6 +14,9 @@ export interface LessonItem {
   isShortened: boolean
   isCancelled: boolean
   isSubstitution: boolean
+  originalSubject?: string
+  originalTeacher?: string
+  originalRoom?: string
   flag: string | null
   teacherAbsent: boolean
   teacherAbsenceReason?: string

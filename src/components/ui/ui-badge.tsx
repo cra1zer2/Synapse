@@ -45,7 +45,7 @@ const VARIANT_CLASSES: Record<UiBadgeVariant, string> = {
   red: 'bg-[var(--ios-red-subtle)] text-[var(--ios-red)] rounded-full',
   purple: 'bg-[var(--ios-purple-subtle)] text-[var(--ios-purple)] rounded-full',
   teal: 'bg-[rgba(0,200,179,0.14)] text-[var(--ios-teal)] rounded-full',
-  yellow: 'bg-[rgba(255,204,0,0.16)] text-[var(--ios-orange)] rounded-full'
+  yellow: 'bg-[var(--ios-orange-subtle)] text-[var(--ios-orange)] rounded-full'
 }
 
 const SIZE_CLASSES: Record<'xs' | 'sm' | 'md', string> = {

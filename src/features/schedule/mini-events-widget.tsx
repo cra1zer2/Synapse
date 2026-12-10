@@ -174,7 +174,11 @@ export function MiniEventsWidget({
                     </div>
 
                     <div className="min-w-0 flex-1 flex flex-col">
-                      <span className="text-[14px] font-medium text-[var(--ios-label)] tracking-[-0.15px] truncate leading-snug">
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--ios-secondary)] leading-tight">
+                        <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', badgeStyle.dotClass)} />
+                        <span className="truncate">{badgeLabel}</span>
+                      </div>
+                      <span className="text-[14px] font-medium text-[var(--ios-label)] tracking-[-0.15px] truncate leading-snug mt-0.5">
                         {primaryTitle}
                       </span>
                       {secondaryText && (
@@ -184,18 +188,6 @@ export function MiniEventsWidget({
                       )}
                     </div>
                   </div>
-
-                  <span
-                    className={cn(
-                      'text-[11px] font-semibold px-2.5 py-0.5 rounded-full shrink-0 max-w-[42%] truncate',
-                      'ios-tile',
-                      badgeStyle.bgClass,
-                      badgeStyle.textClass
-                    )}
-                    title={badgeLabel}
-                  >
-                    {badgeLabel}
-                  </span>
                 </div>
                 {idx < previewList.length - 1 && (
                   <div className="h-[0.5px] bg-[var(--ios-separator)] ml-[96px] mr-4" />

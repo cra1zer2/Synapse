@@ -42,3 +42,28 @@ export function formatPolishPlural(
   if (last >= 2 && last <= 4) return few
   return many
 }
+
+/** Collects and sorts unique trimmed subject names across loaded Librus views and saved settings. */
+export function collectAvailableSubjects(params: {
+  attendanceSubjects?: Array<{ subject?: string }>
+  gradeSubjects?: Array<{ subject?: string }>
+  scheduleDays?: Array<{ lessons?: Array<{ subject?: string }> }>
+  vocationalSubjects?: string[]
+}): string[] {
+  const set = new Set<string>()
+  params.attendanceSubjects?.forEach((s) => {
+    if (s.subject?.trim()) set.add(s.subject.trim())
+  })
+  params.gradeSubjects?.forEach((s) => {
+    if (s.subject?.trim()) set.add(s.subject.trim())
+  })
+  params.scheduleDays?.forEach((d) => {
+    d.lessons?.forEach((l) => {
+      if (l.subject?.trim()) set.add(l.subject.trim())
+    })
+  })
+  params.vocationalSubjects?.forEach((s) => {
+    if (s.trim()) set.add(s.trim())
+  })
+  return Array.from(set).sort((a, b) => a.localeCompare(b))
+}

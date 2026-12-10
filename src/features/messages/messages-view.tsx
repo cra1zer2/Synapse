@@ -7,13 +7,16 @@
 'use client'
 
 import { useState, useMemo, useEffect, useRef, ReactNode } from 'react'
-import { ChevronRight, Eye, Inbox, Megaphone, Paperclip } from 'lucide-react'
+import { ChevronRight, Eye, EyeOff, Inbox, Megaphone, Paperclip } from 'lucide-react'
 import { MessageItem, MessageAttachment, AnnouncementItem, ReceiverItem } from '@/models/message.model'
+import { SavedAccount } from '@/models/account.model'
 import { AppDictionary, AppLanguage, getLanguageMeta, pickText } from '@/config/dictionary.config'
 import { cleanSenderName } from '@/utils/text.util'
 import { formatHumanDate } from '@/utils/date.util'
 import { UiCard, UiSearchBar } from '@/components/ui/ui-controls'
 import { UiEmptyState } from '@/components/ui/ui-empty-state'
+import { useSubtabTransition } from '@/hooks/subtab-transition.hook'
+import { MessageReplyContext } from '@/utils/message-thread.util'
 import { MessageReaderScreen } from './message-reader-screen'
 import { AnnouncementReaderScreen } from './announcement-reader-screen'
 import { ComposeMessageScreen } from './compose-message-screen'
@@ -36,7 +39,17 @@ interface MessagesViewProps {
     attachments?: MessageAttachment[]
   ) => void
   onDownloadAttachment?: (att: MessageAttachment) => Promise<boolean>
-  onSendMessage: (receiverId: number | number[], title: string, body: string) => Promise<boolean>
+  onSendMessage: (
+    receiverId: number | number[],
+    title: string,
+    body: string,
+    replyContext?: { messageId: number | string; folder: 'inbox' | 'sent'; quotedText?: string }
+  ) => Promise<boolean>
+  onDeleteMessage?: (msgId: number | string, folder: 'inbox' | 'sent') => Promise<boolean>
+  activeUsername?: string
+  activeProfileName?: string
+  savedAccounts?: SavedAccount[]
+  onSwitchAccount?: (account: SavedAccount) => void
   isLoading?: boolean
   lang?: AppLanguage
   t: AppDictionary
@@ -135,6 +148,11 @@ export function MessagesView({
   onMarkMessageRead,
   onDownloadAttachment,
   onSendMessage,
+  onDeleteMessage,
+  activeUsername = '',
+  activeProfileName,
+  savedAccounts = [],
+  onSwitchAccount,
   isLoading = false,
   lang = 'pl',
   t,
@@ -155,10 +173,17 @@ export function MessagesView({
   const [localCompose, setLocalCompose] = useState(false)
   const [composeInitialRecipients, setComposeInitialRecipients] = useState<ReceiverItem[]>([])
   const [composeInitialTitle, setComposeInitialTitle] = useState('')
+  const [composeReplyContext, setComposeReplyContext] = useState<MessageReplyContext | null>(null)
 
   const msgCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const annCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const isComposeActive = isComposeOpen || localCompose
+
+  useEffect(() => {
+    if (!isComposeActive) {
+      setComposeReplyContext(null)
+    }
+  }, [isComposeActive])
 
   useEffect(() => {
     return () => {
@@ -167,13 +192,16 @@ export function MessagesView({
     }
   }, [])
 
+  const { displayed: displayedOnlyUnread, transitionClass: unreadTransitionClass } =
+    useSubtabTransition(onlyUnread)
+
   const uniqueReceivers = useMemo(() => deduplicateReceivers(receivers, lang), [receivers, lang])
 
   const filteredMessages = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     return messages.filter((m) => {
-      const readState = m.isRead || Boolean(localReadIds[String(m.id)])
-      if (folder !== 'sent' && onlyUnread && readState) return false
+      const readState = m.isRead || (folder !== 'sent' && Boolean(localReadIds[String(m.id)]))
+      if (folder !== 'sent' && displayedOnlyUnread && readState) return false
       if (!q) return true
       return (
         m.subject.toLowerCase().includes(q) ||
@@ -182,7 +210,7 @@ export function MessagesView({
         m.date.toLowerCase().includes(q)
       )
     })
-  }, [messages, searchQuery, onlyUnread, folder, localReadIds])
+  }, [messages, searchQuery, displayedOnlyUnread, folder, localReadIds])
 
   const filteredAnnouncements = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -200,8 +228,10 @@ export function MessagesView({
   }
 
   const handleReadMessage = async (msg: MessageItem) => {
-    setLocalReadIds((prev) => ({ ...prev, [String(msg.id)]: true }))
-    onMarkMessageRead?.(msg.id, folder)
+    if (folder !== 'sent') {
+      setLocalReadIds((prev) => ({ ...prev, [String(msg.id)]: true }))
+      onMarkMessageRead?.(msg.id, folder)
+    }
 
     setActiveMessage(msg)
     setCachedMessage(msg)
@@ -262,6 +292,14 @@ export function MessagesView({
     }, 350)
   }
 
+  const handleDeleteMessage = async (msg: MessageItem) => {
+    if (!onDeleteMessage) return
+    const ok = await onDeleteMessage(msg.id, folder)
+    if (ok && activeMessage?.id === msg.id) {
+      handleCloseMessage()
+    }
+  }
+
   const handleInitiateReply = (msg: MessageItem) => {
     const rawSender = cleanSenderName(msg.sender).toLowerCase()
     const found = uniqueReceivers.find((r) => {
@@ -271,12 +309,20 @@ export function MessagesView({
 
     setComposeInitialRecipients(found ? [found] : [])
     setComposeInitialTitle(msg.subject.toLowerCase().startsWith('re:') ? msg.subject : 'Re: ' + msg.subject)
+    setComposeReplyContext({
+      messageId: msg.id,
+      folder,
+      sender: cleanSenderName(msg.sender) || msg.sender,
+      date: msg.date,
+      quotedBody: readerContent || msg.content || ''
+    })
     setLocalCompose(true)
     notifySubView(true)
   }
 
   const handleCloseComposeModal = () => {
     setLocalCompose(false)
+    setComposeReplyContext(null)
     onCloseCompose?.()
     notifySubView(Boolean(activeMessage || activeAnnouncement))
   }
@@ -301,92 +347,97 @@ export function MessagesView({
           <button
             type="button"
             onClick={() => setOnlyUnread((prev) => !prev)}
+            title={pickText(lang, { pl: 'Tylko nieprzeczytane', en: 'Unread only' })}
+            aria-label={pickText(lang, { pl: 'Tylko nieprzeczytane', en: 'Unread only' })}
+            aria-pressed={onlyUnread}
             className={cn(
-              'h-[42px] px-3.5 sm:px-4 rounded-full text-[13px] font-semibold tracking-[-0.1px] shrink-0 transition-all duration-150 active:scale-95 cursor-pointer select-none',
+              'w-[38px] h-[38px] rounded-full flex items-center justify-center shrink-0 transition-all duration-150 active:scale-95 cursor-pointer select-none',
               onlyUnread
                 ? 'bg-[var(--ios-blue)] text-white shadow-[var(--ios-primary-pill-shadow)]'
-                : 'ios-element-pill text-[var(--ios-secondary)] hover:text-[var(--ios-label)]'
+                : 'bg-[var(--ios-element)] shadow-[var(--ios-well-shadow)] text-[var(--ios-secondary)] hover:text-[var(--ios-label)]'
             )}
           >
-            {pickText(lang, { pl: 'Nieprzeczytane', en: 'Unread' })}
+            <EyeOff className="w-[18px] h-[18px]" strokeWidth={2.1} />
           </button>
         )}
       </div>
 
       {mode === 'messages' ? (
-        <UiCard className="overflow-hidden divide-y divide-[var(--ios-separator)]">
-          {isLoading && messages.length === 0 ? (
-            Array.from({ length: 4 }).map((_, idx) => (
-              <div key={idx} className="w-full p-4 flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <div className="w-24 h-[11px] rounded-full ios-skeleton" />
-                  <div className="w-16 h-[11px] rounded-full ios-skeleton" />
-                </div>
-                <div className="w-48 h-[15px] rounded-full ios-skeleton" />
-                <div className="w-full h-[12px] rounded-full ios-skeleton" />
-              </div>
-            ))
-          ) : filteredMessages.length > 0 ? (
-            filteredMessages.map((msg, idx) => {
-              const isReadState = msg.isRead || Boolean(localReadIds[String(msg.id)])
-              return (
-                <div
-                  key={msg.id + '-' + idx}
-                  onClick={() => handleReadMessage(msg)}
-                  className="w-full p-4 flex flex-col gap-1 transition-colors duration-150 cursor-pointer hover:bg-[var(--ios-row-hover)] active:bg-[var(--ios-row-active)]"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      {folder !== 'sent' && !isReadState && (
-                        <span className="w-2 h-2 rounded-full bg-[var(--ios-blue)] shrink-0" />
-                      )}
-                      {folder === 'sent' && isReadState && (
-                        <Eye className="w-3.5 h-3.5 text-[var(--ios-blue)] shrink-0" strokeWidth={2.2} />
-                      )}
-                      <span className="text-[12px] font-semibold text-[var(--ios-blue)] tracking-tight truncate">
-                        {cleanSenderName(msg.sender)}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {msg.hasAttachments && (
-                        <Paperclip className="w-[13px] h-[13px] text-[var(--ios-secondary)] shrink-0" strokeWidth={2.2} />
-                      )}
-                      <span className="text-[12px] font-normal text-[var(--ios-secondary)] tabular-nums">
-                        {formatHumanDate(msg.date, hasExplicitTime(msg.date), lang)}
-                      </span>
-                      <ChevronRight className="w-3.5 h-3.5 text-[var(--ios-tertiary)] shrink-0" strokeWidth={2.5} />
-                    </div>
+        <UiCard className="overflow-hidden">
+          <div className={cn('divide-y divide-[var(--ios-separator)]', unreadTransitionClass)}>
+            {isLoading && messages.length === 0 ? (
+              Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="w-full p-4 flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <div className="w-24 h-[11px] rounded-full ios-skeleton" />
+                    <div className="w-16 h-[11px] rounded-full ios-skeleton" />
                   </div>
-
-                  <h3
-                    className={cn(
-                      'text-[15px] text-[var(--ios-label)] tracking-[-0.2px] leading-snug',
-                      !isReadState && folder !== 'sent' ? 'font-semibold' : 'font-medium'
-                    )}
-                  >
-                    {msg.subject}
-                  </h3>
-
-                  {msg.content && (
-                    <p className="text-[13px] font-normal text-[var(--ios-secondary)] tracking-[-0.1px] line-clamp-2 leading-relaxed">
-                      {msg.content}
-                    </p>
-                  )}
+                  <div className="w-48 h-[15px] rounded-full ios-skeleton" />
+                  <div className="w-full h-[12px] rounded-full ios-skeleton" />
                 </div>
-              )
-            })
-          ) : (
-            <UiEmptyState
-              compact
-              iconTone="blue"
-              icon={<Inbox className="w-[20px] h-[20px]" strokeWidth={1.9} />}
-              title={
-                folder === 'sent'
-                  ? pickText(lang, { pl: 'Brak wysłanych wiadomości', en: 'No sent messages' })
-                  : t.noMessages
-              }
-            />
-          )}
+              ))
+            ) : filteredMessages.length > 0 ? (
+              filteredMessages.map((msg, idx) => {
+                const isReadState = msg.isRead || (folder !== 'sent' && Boolean(localReadIds[String(msg.id)]))
+                return (
+                  <div
+                    key={msg.id + '-' + idx}
+                    onClick={() => handleReadMessage(msg)}
+                    className="w-full p-4 flex flex-col gap-1 transition-colors duration-150 cursor-pointer hover:bg-[var(--ios-row-hover)] active:bg-[var(--ios-row-active)]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {folder !== 'sent' && !isReadState && (
+                          <span className="w-2 h-2 rounded-full bg-[var(--ios-blue)] shrink-0" />
+                        )}
+                        {folder === 'sent' && isReadState && (
+                          <Eye className="w-3.5 h-3.5 text-[var(--ios-blue)] shrink-0" strokeWidth={2.2} />
+                        )}
+                        <span className="text-[12px] font-semibold text-[var(--ios-blue)] tracking-tight truncate">
+                          {cleanSenderName(msg.sender)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {msg.hasAttachments && (
+                          <Paperclip className="w-[13px] h-[13px] text-[var(--ios-secondary)] shrink-0" strokeWidth={2.2} />
+                        )}
+                        <span className="text-[12px] font-normal text-[var(--ios-secondary)] tabular-nums">
+                          {formatHumanDate(msg.date, hasExplicitTime(msg.date), lang)}
+                        </span>
+                        <ChevronRight className="w-3.5 h-3.5 text-[var(--ios-tertiary)] shrink-0" strokeWidth={2.5} />
+                      </div>
+                    </div>
+
+                    <h3
+                      className={cn(
+                        'text-[15px] text-[var(--ios-label)] tracking-[-0.2px] leading-snug',
+                        !isReadState && folder !== 'sent' ? 'font-semibold' : 'font-medium'
+                      )}
+                    >
+                      {msg.subject}
+                    </h3>
+
+                    {msg.content && (
+                      <p className="text-[13px] font-normal text-[var(--ios-secondary)] tracking-[-0.1px] line-clamp-2 leading-relaxed">
+                        {msg.content}
+                      </p>
+                    )}
+                  </div>
+                )
+              })
+            ) : (
+              <UiEmptyState
+                compact
+                iconTone="blue"
+                icon={<Inbox className="w-[20px] h-[20px]" strokeWidth={1.9} />}
+                title={
+                  folder === 'sent'
+                    ? pickText(lang, { pl: 'Brak wysłanych wiadomości', en: 'No sent messages' })
+                    : t.noMessages
+                }
+              />
+            )}
+          </div>
         </UiCard>
       ) : (
         <UiCard className="overflow-hidden divide-y divide-[var(--ios-separator)]">
@@ -450,6 +501,7 @@ export function MessagesView({
         onDownloadAttachment={onDownloadAttachment}
         onClose={handleCloseMessage}
         onReply={handleInitiateReply}
+        onDelete={onDeleteMessage ? handleDeleteMessage : undefined}
         renderContent={renderClickableText}
         lang={lang}
         t={t}
@@ -469,9 +521,14 @@ export function MessagesView({
         receivers={uniqueReceivers}
         initialRecipients={composeInitialRecipients}
         initialTitle={composeInitialTitle}
+        replyContext={composeReplyContext}
         onClose={handleCloseComposeModal}
         onLoadReceivers={onLoadReceivers}
         onSend={onSendMessage}
+        activeUsername={activeUsername}
+        activeProfileName={activeProfileName}
+        savedAccounts={savedAccounts}
+        onSwitchAccount={onSwitchAccount}
         lang={lang}
         t={t}
       />

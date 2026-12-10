@@ -188,7 +188,7 @@ export function DesktopSidebar({
         {/* Top 52px Sidebar Titlebar matching Apple macOS 27 Left Pane */}
         <div className="h-[52px] px-[14px] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-[8px] bg-[var(--mac-blue)] text-white flex items-center justify-center shadow-[0_2px_8px_rgba(0,136,255,0.28)] shrink-0">
+            <div className="w-7 h-7 rounded-[8px] bg-[var(--mac-blue)] text-white flex items-center justify-center shrink-0">
               <GraduationCap className="w-4 h-4" strokeWidth={2.2} />
             </div>
             <span className="text-[14px] font-bold tracking-[-0.02em] text-[var(--mac-label-1)] truncate">
@@ -204,7 +204,7 @@ export function DesktopSidebar({
                 className={cn(
                   'inline-flex items-center gap-1 h-[20px] px-2 rounded-full text-[11px] font-semibold tabular-nums shrink-0',
                   isLuckyMatch
-                    ? 'bg-[#ffcc00]/20 text-[#b28900] dark:bg-[#ffd600]/20 dark:text-[#ffd600] ring-1 ring-[#ffcc00]/40'
+                    ? 'bg-[var(--ios-orange-subtle)] text-[var(--mac-orange)]'
                     : 'bg-[var(--mac-fill-3)] text-[var(--mac-label-2)]'
                 )}
               >

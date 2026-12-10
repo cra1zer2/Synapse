@@ -356,3 +356,13 @@ export function formatHumanDate(
 
   return dateStr
 }
+
+/** Returns whole calendar days between two YYYY-MM-DD strings (toIso - fromIso). */
+export function getDaysDiff(fromIso: string, toIso: string): number {
+  const from = parseIsoParts(fromIso)
+  const to = parseIsoParts(toIso)
+  if (!from || !to) return 0
+  const fromUtc = Date.UTC(from[0], from[1] - 1, from[2])
+  const toUtc = Date.UTC(to[0], to[1] - 1, to[2])
+  return Math.round((toUtc - fromUtc) / 86_400_000)
+}

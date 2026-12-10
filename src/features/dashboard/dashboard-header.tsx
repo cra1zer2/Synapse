@@ -3,7 +3,7 @@ import { ReactNode } from 'react'
 import { StudentProfile } from '@/models/account.model'
 import { AppDictionary, AppLanguage, getLanguageMeta } from '@/config/dictionary.config'
 import { cn } from '@/utils/cn.util'
-import { resolveAvatarLetter } from '@/utils/account.util'
+import { isStudentUsername } from '@/utils/account.util'
 
 interface DashboardHeaderProps {
   profile: StudentProfile | null
@@ -43,7 +43,8 @@ export function DashboardHeader({
   t,
 }: DashboardHeaderProps) {
   const mobileSyncLabel = lastSyncedAt ? t.lastSyncedAtLabel(formatSyncTime(lastSyncedAt, lang)) : ''
-  const accountInitial = resolveAvatarLetter(profile?.fullName, username)
+  const isStudent = isStudentUsername(username)
+  const roleBadgeLetter = isStudent ? 'U' : 'R'
 
   return (
     <header
@@ -78,9 +79,14 @@ export function DashboardHeader({
             onClick={onOpenSettings}
             title={t.settingsTitle}
             aria-label={t.settingsTitle}
-            className="w-8 h-8 rounded-full flex items-center justify-center font-semibold text-[13px] bg-[var(--ios-blue)] text-white shadow-[var(--ios-primary-pill-shadow)] shrink-0 active:scale-95 transition-transform cursor-pointer"
+            className={cn(
+              'w-8 h-8 rounded-full flex items-center justify-center font-bold text-[13px] text-white shrink-0 active:scale-95 transition-transform cursor-pointer',
+              isStudent
+                ? 'bg-[var(--ios-blue)] shadow-[var(--ios-primary-pill-shadow)]'
+                : 'bg-[var(--ios-orange)] shadow-[var(--ios-primary-pill-shadow)]'
+            )}
           >
-            {accountInitial}
+            {roleBadgeLetter}
           </button>
         </div>
       </div>

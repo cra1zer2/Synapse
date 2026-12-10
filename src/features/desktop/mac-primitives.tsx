@@ -117,7 +117,7 @@ interface MacPushButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const MAC_BTN_VARIANTS: Record<MacButtonVariant, string> = {
   prominent:
-    'bg-[var(--mac-blue)] text-white shadow-[0_1px_2px_rgba(0,136,255,0.28),inset_0_0.5px_0_rgba(255,255,255,0.35)] hover:brightness-105 active:brightness-95',
+    'bg-[var(--mac-blue)] text-white hover:brightness-105 active:brightness-95',
   tinted:
     'bg-[var(--ios-blue-subtle)] text-[var(--mac-blue)] hover:bg-[rgba(0,136,255,0.18)] active:bg-[rgba(0,136,255,0.24)]',
   bordered:
@@ -201,8 +201,8 @@ export function MacToolbarButton({
         'relative h-[36px] rounded-full inline-flex items-center justify-center gap-1.5 select-none cursor-pointer transition-all duration-150 mac-focus-ring outline-none',
         label ? 'px-3.5 text-[13px] font-medium' : 'w-[36px]',
         active
-          ? 'bg-[var(--mac-blue)] text-white shadow-[0_2px_10px_rgba(0,136,255,0.28)]'
-          : 'mac-glass-pill text-[var(--mac-label-1)] hover:brightness-[0.98] dark:hover:brightness-110 active:scale-[0.96]',
+          ? 'bg-[var(--mac-blue)] text-white border border-transparent'
+          : 'mac-glass-pill text-[var(--mac-label-1)] hover:brightness-[0.97] dark:hover:brightness-110 active:scale-[0.96]',
         'disabled:opacity-45 disabled:cursor-default',
         className
       )}
@@ -265,7 +265,7 @@ export function MacSegmentedControl<T extends string | number>({
     return (
       <div
         className={cn(
-          'h-[36px] rounded-full mac-glass-pill p-[4px] inline-flex items-center gap-0.5 select-none',
+          'h-[36px] rounded-full mac-glass-pill p-[3px] inline-flex items-center gap-0.5 select-none',
           className
         )}
       >
@@ -279,8 +279,8 @@ export function MacSegmentedControl<T extends string | number>({
               className={cn(
                 'h-[28px] px-3 rounded-full text-[12px] leading-[15px] inline-flex items-center justify-center gap-1.5 min-w-0 cursor-pointer transition-all duration-150 select-none outline-none',
                 isActive
-                  ? 'bg-[var(--mac-blue-overglass)] text-white font-semibold shadow-[0_1px_4px_rgba(0,120,240,0.32)]'
-                  : 'text-[var(--mac-label-1)]/80 font-medium hover:text-[var(--mac-label-1)] hover:bg-[var(--mac-fill-3)]'
+                  ? 'bg-[var(--mac-blue)] text-white font-semibold'
+                  : 'text-[var(--mac-label-1)] font-medium hover:bg-[var(--mac-fill-3)]'
               )}
             >
               <span className="truncate">{opt.label}</span>
@@ -320,7 +320,7 @@ export function MacSegmentedControl<T extends string | number>({
             className={cn(
               'h-[24px] px-3 rounded-full text-[12px] leading-[15px] inline-flex items-center justify-center gap-1.5 min-w-0 cursor-pointer transition-all duration-150 select-none outline-none flex-1',
               isActive
-                ? 'bg-[var(--mac-blue)] text-white font-semibold shadow-[0_1px_3px_rgba(0,136,255,0.3)]'
+                ? 'bg-[var(--mac-blue)] text-white font-semibold'
                 : 'text-[var(--mac-label-2)] font-medium hover:text-[var(--mac-label-1)]'
             )}
           >
@@ -376,7 +376,13 @@ export function MacPopupSelect({
           className={cn(
             'pointer-events-none absolute flex items-center justify-center shrink-0',
             isToolbar ? 'left-3' : 'left-2.5',
-            active ? 'text-[var(--mac-blue)]' : 'text-[var(--mac-blue)]/90'
+            isToolbar
+              ? active
+                ? 'text-white'
+                : 'text-[var(--mac-label-1)]'
+              : active
+                ? 'text-[var(--mac-blue)]'
+                : 'text-[var(--mac-label-2)]'
           )}
         >
           {icon}
@@ -387,11 +393,11 @@ export function MacPopupSelect({
           'rounded-full appearance-none outline-none mac-focus-ring cursor-pointer transition-all duration-150',
           isToolbar
             ? cn(
-                'w-auto h-[36px] mac-glass-pill hover:brightness-[0.98] dark:hover:brightness-110 pr-8 text-[13px] font-medium',
+                'w-auto h-[36px] pr-8 text-[13px] font-medium [&_option]:bg-[var(--mac-window-bg)] [&_option]:text-[var(--mac-label-1)]',
                 icon ? 'pl-8' : 'pl-3.5',
                 active
-                  ? '!bg-[var(--ios-blue-subtle)] text-[var(--mac-blue)] ring-1 ring-[var(--mac-blue)]/45 font-semibold'
-                  : 'text-[var(--mac-label-1)] ring-1 ring-[var(--mac-label-1)]/12'
+                  ? 'bg-[var(--mac-blue)] text-white border border-transparent font-semibold'
+                  : 'mac-glass-pill text-[var(--mac-label-1)] hover:brightness-[0.97] dark:hover:brightness-110'
               )
             : cn(
                 'w-full h-[28px] bg-[var(--mac-fill-2)] hover:bg-[var(--mac-fill-1)] pr-7 text-[12px] font-medium text-[var(--mac-label-1)]',
@@ -406,7 +412,11 @@ export function MacPopupSelect({
       <ChevronsUpDown
         className={cn(
           'w-3.5 h-3.5 pointer-events-none absolute shrink-0',
-          active ? 'text-[var(--mac-blue)]' : 'text-[var(--mac-label-2)]',
+          isToolbar && active
+            ? 'text-white/90'
+            : active
+              ? 'text-[var(--mac-blue)]'
+              : 'text-[var(--mac-label-2)]',
           isToolbar ? 'right-3' : 'right-2.5'
         )}
         strokeWidth={2}
@@ -756,7 +766,7 @@ export function MacDatePicker({
                   className={cn(
                     'h-7 rounded-full text-[11px] font-medium flex items-center justify-center tabular-nums cursor-pointer transition-colors',
                     isSelected
-                      ? 'bg-[var(--mac-blue)] text-white font-bold shadow-[0_1px_4px_rgba(0,136,255,0.35)]'
+                      ? 'bg-[var(--mac-blue)] text-white font-bold'
                       : isWeekend
                         ? 'text-[var(--mac-label-2)] hover:bg-[var(--mac-fill-3)]'
                         : 'text-[var(--mac-label-1)] hover:bg-[var(--mac-fill-3)]',

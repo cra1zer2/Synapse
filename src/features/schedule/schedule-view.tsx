@@ -27,7 +27,7 @@ import {
   getBreakRemainingMinutes
 } from '@/utils/time.util'
 import { cn } from '@/utils/cn.util'
-import { useSubTabMotion } from '@/hooks/subtab-motion.hook'
+import { useSubtabTransition } from '@/hooks/subtab-transition.hook'
 import {
   formatTeacherAbsenceSpan,
   getTeacherAbsencesForDate
@@ -80,21 +80,15 @@ function getFocusLessonIndex(lessons: LessonItem[], currentMinutes: number): num
   return valid[valid.length - 1].index
 }
 
-function getDayIndicatorColor(day?: DaySchedule): string | null {
-  if (!day) return null
+function hasDayIndicator(day?: DaySchedule): boolean {
+  if (!day) return false
 
   const hasCancelled = day.lessons.some((l) => l.isCancelled)
-  const hasHoliday = day.events && day.events.some((e) => e.category === 'holiday')
-  if (hasCancelled || hasHoliday) return 'bg-[var(--ios-red)]'
-
-  const hasEventsOrExams = day.events && day.events.length > 0
+  const hasHoliday = Boolean(day.events && day.events.some((e) => e.category === 'holiday'))
+  const hasEventsOrExams = Boolean(day.events && day.events.length > 0)
   const hasSubstitution = day.lessons.some((l) => l.isSubstitution)
   const hasShortened = day.lessons.some((l) => l.isShortened)
-  if (hasEventsOrExams || hasSubstitution || hasShortened) {
-    return 'bg-[var(--ios-blue)]'
-  }
-
-  return null
+  return hasCancelled || hasHoliday || hasEventsOrExams || hasSubstitution || hasShortened
 }
 
 function LessonSkeletonRow() {
@@ -135,10 +129,13 @@ export function ScheduleView({
   const activeLessonRef = useRef<HTMLDivElement>(null)
   const dateInputRef = useRef<HTMLInputElement>(null)
   const hasAutoScrolledRef = useRef(false)
-  const { animClass: dayAnimClass, trigger: triggerDayMotion } = useSubTabMotion(230)
+  const { displayed: displayedDay, transitionClass: dayTransitionClass } = useSubtabTransition(selectedDay)
 
   const currentDaySchedule: DaySchedule | undefined = timetableData?.schedule?.find(
     (d) => d.dayName === selectedDay
+  )
+  const displayedDaySchedule: DaySchedule | undefined = timetableData?.schedule?.find(
+    (d) => d.dayName === displayedDay
   )
 
   const liveWeek = useMemo(() => computeLiveWeekDays(currentWeekPivot), [currentWeekPivot])
@@ -164,12 +161,11 @@ export function ScheduleView({
   }, [currentDaySchedule])
 
   const selectedIsoDate = liveWeek.days[selectedDayIndex]?.isoDate || currentWeekPivot
+  const displayedIsoDate =
+    liveWeek.days.find((d) => d.dayName === displayedDay)?.isoDate || selectedIsoDate
 
   const handleDaySelect = (dayName: string) => {
     if (dayName === selectedDay) return
-    const prevIdx = liveWeek.days.findIndex((d) => d.dayName === selectedDay)
-    const nextIdx = liveWeek.days.findIndex((d) => d.dayName === dayName)
-    triggerDayMotion(nextIdx >= prevIdx ? 1 : -1)
     hasAutoScrolledRef.current = false
     onSelectDay(dayName)
   }
@@ -236,8 +232,8 @@ export function ScheduleView({
   }
 
   const displayEvents = useMemo(() => {
-    if (!currentDaySchedule?.events) return []
-    return currentDaySchedule.events.filter((ev) => {
+    if (!displayedDaySchedule?.events) return []
+    return displayedDaySchedule.events.filter((ev) => {
       if (!showHomeworks && ev.category === 'homework') return false
       const lower = (ev.title || '').toLowerCase()
       if (lower.includes('zastępstw') || lower.includes('zastepstw') || lower.includes('nieobecn')) {
@@ -245,37 +241,37 @@ export function ScheduleView({
       }
       return true
     })
-  }, [currentDaySchedule, showHomeworks])
+  }, [displayedDaySchedule, showHomeworks])
 
-  const dayLessons = currentDaySchedule?.lessons || []
+  const dayLessons = displayedDaySchedule?.lessons || []
   const [showDayAbsences, setShowDayAbsences] = useState(false)
   const dayAbsences = useMemo(
-    () => getTeacherAbsencesForDate(timetableData?.teacherAbsences, selectedIsoDate),
-    [timetableData?.teacherAbsences, selectedIsoDate]
+    () => getTeacherAbsencesForDate(timetableData?.teacherAbsences, displayedIsoDate),
+    [timetableData?.teacherAbsences, displayedIsoDate]
   )
 
   return (
-    <section className="w-full flex flex-col gap-3.5 pb-12 select-none">
+    <section className="w-full flex flex-col gap-3 pb-12 select-none">
       <UiCard className="overflow-hidden">
         <div
           className={cn(
-            'px-3.5 py-2.5 flex items-center justify-between',
+            'px-3 py-2 flex items-center justify-between',
             '[border-bottom-width:0.5px] border-b border-[var(--ios-separator)]'
           )}
         >
           <button
             type="button"
             onClick={() => onShiftWeek(-7)}
-            className="w-[34px] h-[34px] rounded-full ios-element-pill text-[var(--ios-label)] flex items-center justify-center active:scale-90 transition-transform duration-150 cursor-pointer"
+            className="w-[30px] h-[30px] rounded-full ios-element-pill text-[var(--ios-label)] flex items-center justify-center active:scale-90 transition-transform duration-150 cursor-pointer"
             aria-label={pickText(lang, { pl: 'Poprzedni tydzień', en: 'Previous week' })}
           >
-            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="15 18 9 12 15 6" />
             </svg>
           </button>
 
-          <div className="flex items-center gap-2">
-            <span className="text-[15px] font-semibold text-[var(--ios-label)] tracking-tight tabular-nums">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[14px] font-semibold text-[var(--ios-label)] tracking-tight tabular-nums">
               {liveWeek.rangeLabel}
             </span>
 
@@ -309,72 +305,104 @@ export function ScheduleView({
           <button
             type="button"
             onClick={() => onShiftWeek(7)}
-            className="w-[34px] h-[34px] rounded-full ios-element-pill text-[var(--ios-label)] flex items-center justify-center active:scale-90 transition-transform duration-150 cursor-pointer"
+            className="w-[30px] h-[30px] rounded-full ios-element-pill text-[var(--ios-label)] flex items-center justify-center active:scale-90 transition-transform duration-150 cursor-pointer"
             aria-label={pickText(lang, { pl: 'Następny tydzień', en: 'Next week' })}
           >
-            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="9 18 15 12 9 6" />
             </svg>
           </button>
         </div>
 
-        <div className="px-1.5 py-2 sm:p-2">
-          <div className="relative grid grid-cols-5 items-center">
-            <div
-              className="pointer-events-none absolute inset-y-0 left-0 w-1/5 flex flex-col items-center justify-end pb-[4px] transition-transform duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform"
-              style={{
-                transform: 'translate3d(' + selectedDayIndex * 100 + '%, 0, 0)'
-              }}
-            >
-              <div className="w-[32px] sm:w-[34px] h-[32px] sm:h-[34px] rounded-full bg-[var(--ios-blue)] shadow-[var(--ios-primary-pill-shadow)]" />
-            </div>
-
-            {liveWeek.days.map((daySlot) => {
-              const dayData = timetableData?.schedule?.find((d) => d.dayName === daySlot.dayName)
-              const dotColor = getDayIndicatorColor(dayData)
-              const isSelected = selectedDay === daySlot.dayName
-
-              return (
-                <button
-                  key={daySlot.dayName}
-                  type="button"
-                  onClick={() => handleDaySelect(daySlot.dayName)}
-                  className="relative z-10 py-1 flex flex-col items-center justify-center select-none cursor-pointer gap-1 w-full active:scale-[0.94] transition-transform duration-150"
+        <div className="px-1.5 py-1.5">
+          {(() => {
+            const selectedSlot = liveWeek.days[selectedDayIndex]
+            const selectedSlotData = selectedSlot
+              ? timetableData?.schedule?.find((d) => d.dayName === selectedSlot.dayName)
+              : undefined
+            const selectedIsToday = Boolean(
+              selectedSlot && (selectedSlotData?.isToday || selectedSlot.isoDate === realTodayIso)
+            )
+            return (
+              <div className="relative grid grid-cols-5 items-center">
+                <div
+                  className={cn(
+                    'pointer-events-none absolute inset-y-0 left-0 w-1/5 px-1 transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform',
+                    selectedIsToday ? 'opacity-0' : 'opacity-100'
+                  )}
+                  style={{
+                    transform: 'translate3d(' + selectedDayIndex * 100 + '%, 0, 0)'
+                  }}
                 >
-                  <span
-                    className={cn(
-                      'text-[11px] uppercase font-semibold tracking-wide transition-colors duration-150',
-                      isSelected ? 'text-[var(--ios-blue)]' : 'text-[var(--ios-secondary)]'
-                    )}
-                  >
-                    {getDayAbbr(daySlot.dayName, lang)}
-                  </span>
-                  <span
-                    className={cn(
-                      'relative w-[32px] sm:w-[34px] h-[32px] sm:h-[34px] flex items-center justify-center text-[15px] sm:text-[16px] rounded-full transition-colors duration-150 tabular-nums',
-                      isSelected
-                        ? 'text-[var(--ios-on-accent)] font-semibold'
-                        : 'text-[var(--ios-label)] font-normal hover:bg-[var(--ios-row-hover)]'
-                    )}
-                  >
-                    {daySlot.dateNum}
-                    {dotColor && (
+                  <div className="w-full h-full rounded-[14px] bg-[var(--ios-element)] shadow-[var(--ios-tile-shadow)]" />
+                </div>
+
+                {liveWeek.days.map((daySlot) => {
+                  const dayData = timetableData?.schedule?.find((d) => d.dayName === daySlot.dayName)
+                  const isToday = Boolean(dayData?.isToday || daySlot.isoDate === realTodayIso)
+                  const hasDot = hasDayIndicator(dayData)
+                  const isSelected = selectedDay === daySlot.dayName
+
+                  return (
+                    <button
+                      key={daySlot.dayName}
+                      type="button"
+                      onClick={() => handleDaySelect(daySlot.dayName)}
+                      className="relative z-10 py-1.5 flex flex-col items-center justify-center select-none cursor-pointer gap-0.5 w-full active:scale-[0.94] transition-transform duration-150"
+                    >
+                      {isToday && (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'pointer-events-none absolute inset-y-0 inset-x-1 rounded-[14px] bg-[var(--ios-blue)] transition-opacity duration-150',
+                            isSelected ? 'opacity-100' : 'opacity-75'
+                          )}
+                        />
+                      )}
                       <span
                         className={cn(
-                          'absolute -bottom-1 w-1.5 h-1.5 rounded-full ring-2 ring-[var(--ios-card-solid)]',
-                          dotColor
+                          'relative z-10 text-[10.5px] uppercase font-semibold tracking-wide transition-colors duration-150',
+                          isToday
+                            ? 'text-white/85'
+                            : isSelected
+                              ? 'text-[var(--ios-label)]'
+                              : 'text-[var(--ios-secondary)]'
+                        )}
+                      >
+                        {getDayAbbr(daySlot.dayName, lang)}
+                      </span>
+                      <span
+                        className={cn(
+                          'relative z-10 text-[15px] leading-tight transition-colors duration-150 tabular-nums',
+                          isToday
+                            ? 'text-white font-bold'
+                            : isSelected
+                              ? 'text-[var(--ios-label)] font-bold'
+                              : 'text-[var(--ios-label)] font-medium'
+                        )}
+                      >
+                        {daySlot.dateNum}
+                      </span>
+                      <span
+                        className={cn(
+                          'relative z-10 w-1.5 h-1.5 rounded-full mt-0.5',
+                          !hasDot
+                            ? 'opacity-0'
+                            : isToday
+                              ? 'bg-white/90'
+                              : 'bg-[var(--ios-blue)]'
                         )}
                       />
-                    )}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+                    </button>
+                  )
+                })}
+              </div>
+            )
+          })()}
         </div>
       </UiCard>
 
-      <div className="flex flex-col gap-2.5 select-none">
+      <div className="flex flex-col gap-3 select-none">
         {isLoadingWeek ? (
           <div className="flex flex-col gap-2.5">
             {Array.from({ length: Math.min(Math.max(cachedLessonCount, 4), 7) }).map((_, i) => (
@@ -382,12 +410,13 @@ export function ScheduleView({
             ))}
           </div>
         ) : (
-          <div key={selectedDay} className={cn('flex flex-col gap-2.5', dayAnimClass)}>
+          <div className={cn('flex flex-col gap-3.5', dayTransitionClass)}>
             {!hideDayEvents && displayEvents.length > 0 && (
-              <div className="flex flex-col gap-2 pb-1">
+              <UiCard className="overflow-hidden flex flex-col divide-y divide-[var(--ios-separator)] rounded-[16px]">
                 {displayEvents.map((ev, i) => {
                   const style = getEventCategoryStyle(ev.category, ev.eventType)
                   const badgeText = resolveEventBadgeLabel(ev, isNonPolish)
+                  const isNeutralInfo = ev.category === 'info' && style.variant === 'blue'
                   const lessonInfo =
                     ev.lessonNumber !== undefined && ev.lessonNumber !== null
                       ? t.lessonNumberLabel(ev.lessonNumber) + ' • '
@@ -395,31 +424,31 @@ export function ScheduleView({
                   const displayTitle = getEventPrimaryTitle(ev, Boolean(showFullSubjectNames), isNonPolish)
 
                   return (
-                    <div
+                    <button
                       key={i}
+                      type="button"
                       onClick={() => onSelectEvent?.(ev)}
-                      className={cn(
-                        'px-3.5 py-2.5 rounded-[14px] ios-tile text-[13px] font-medium cursor-pointer active:scale-[0.985] transition-transform duration-150 flex items-center justify-between',
-                        style.bgClass,
-                        style.textClass
-                      )}
+                      className="w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2.5 hover:bg-[var(--ios-row-hover)] active:bg-[var(--ios-row-active)] transition-colors duration-150 cursor-pointer"
                     >
                       <div className="flex items-center gap-2 min-w-0 flex-1">
                         <span
                           className={cn(
-                            'font-semibold uppercase text-[10px] px-2 py-0.5 rounded-full shrink-0 max-w-[45%] truncate text-white ios-pill-raised',
-                            style.dotClass
+                            'w-1.5 h-1.5 rounded-full shrink-0',
+                            isNeutralInfo ? 'bg-[var(--ios-secondary)]' : style.dotClass
                           )}
+                        />
+                        <span
+                          className="text-[12px] font-medium text-[var(--ios-secondary)] shrink-0 max-w-[40%] truncate"
                           title={badgeText}
                         >
                           {badgeText}
                         </span>
-                        <p className="truncate text-[13px] text-[var(--ios-label)] font-medium">
+                        <p className="truncate text-[13.5px] text-[var(--ios-label)] font-medium leading-snug">
                           {lessonInfo + displayTitle}
                         </p>
                       </div>
                       <svg
-                        className="w-4 h-4 text-[var(--ios-tertiary)] shrink-0 ml-2"
+                        className="w-4 h-4 text-[var(--ios-tertiary)] shrink-0"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -427,10 +456,10 @@ export function ScheduleView({
                       >
                         <polyline points="9 18 15 12 9 6" />
                       </svg>
-                    </div>
+                    </button>
                   )
                 })}
-              </div>
+              </UiCard>
             )}
 
             {dayAbsences.length > 0 && (
